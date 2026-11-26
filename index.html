@@ -11,18 +11,22 @@
   <script defer src="mapa.js"></script>
 </head>
 <body>
-  <header class="cabecalho">
-    <div>
-      <h1>Do Bocage ao Loire</h1>
-      <p>O itinerário de <cite>Une famille de brigands en 1793</cite></p>
-    </div>
-    <p class="periodo">Setembro de 1793 a janeiro de 1794</p>
-  </header>
-
   <main>
+    <h1 class="visualmente-oculto">Do Bocage ao Loire</h1>
     <section class="atlas" aria-label="Mapa e linha do tempo">
       <div class="cartografia">
         <div id="mapa" role="region" aria-label="Mapa interativo dos lugares do relato"></div>
+        <article id="balao" class="balao-relato" aria-labelledby="titulo-relato" hidden>
+          <div class="topo-relato">
+            <div id="alca-relato" class="alca-relato" tabindex="0" aria-describedby="ajuda-relato">
+              <p id="meta-relato" class="meta"></p>
+              <h2 id="titulo-relato"></h2>
+            </div>
+            <button id="fechar-relato" class="fechar-relato" type="button" aria-label="Fechar relato"></button>
+          </div>
+          <p id="ajuda-relato" class="visualmente-oculto">Arraste o cabeçalho ou use as setas do teclado para mover o relato.</p>
+          <div id="corpo-relato" class="relato" tabindex="0" aria-labelledby="titulo-relato" role="region"></div>
+        </article>
         <p id="aviso-mapa" class="aviso" role="status" hidden>O mapa-base do OpenStreetMap precisa de conexão. Os marcos e os traçados continuam disponíveis.</p>
         <p class="legenda-mapa">
           <span><i class="traco"></i> Ligação esquemática</span>
@@ -32,20 +36,21 @@
       </div>
       <section class="linha-do-tempo" aria-labelledby="titulo-tempo">
         <div class="barra-tempo">
-          <h2 id="titulo-tempo">Linha do tempo</h2>
+          <h2 id="titulo-tempo" class="visualmente-oculto">Linha do tempo</h2>
+          <p id="data-atual" class="data-atual"></p>
           <div class="filtro">
             <label class="visualmente-oculto" for="personagem">Filtrar por personagem</label>
             <select id="personagem" aria-describedby="perfil"><option value="">Todos os personagens</option></select>
           </div>
-          <div class="navegacao">
-            <button id="anterior" type="button">Anterior</button>
-            <button id="proximo" type="button">Próximo</button>
-            <button id="geral" type="button" aria-pressed="true">Visão geral</button>
-          </div>
+          <button id="geral" type="button" aria-pressed="true">Visão geral</button>
         </div>
         <p id="perfil" hidden></p>
-        <label class="visualmente-oculto" for="tempo">Escolher marco</label>
-        <input type="range" id="tempo" min="0" value="0">
+        <div class="navegacao">
+          <button id="anterior" class="seta-tempo" type="button" aria-label="Marco anterior"></button>
+          <label class="visualmente-oculto" for="tempo">Escolher marco</label>
+          <input type="range" id="tempo" min="0" value="0">
+          <button id="proximo" class="seta-tempo" type="button" aria-label="Próximo marco"></button>
+        </div>
         <ol id="lista" aria-label="Marcos do percurso"></ol>
         <p id="marco-atual" class="visualmente-oculto" role="status"></p>
         <noscript><p>Ative o JavaScript para explorar o mapa e a linha do tempo.</p></noscript>

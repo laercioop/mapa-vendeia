@@ -4,11 +4,14 @@ const tempo = porId('tempo');
 const lista = porId('lista');
 const geral = porId('geral');
 const areaMapa = porId('mapa');
+const balao = porId('balao');
+const alca = porId('alca-relato');
+const corpoRelato = porId('corpo-relato');
 const mapa = L.map(areaMapa, {
   scrollWheelZoom: false,
-  fadeAnimation: false,
   zoomSnap: .25,
 });
+mapa.attributionControl.setPrefix(false);
 const camada = L.layerGroup().addTo(mapa);
 const aviso = porId('aviso-mapa');
 const fundo = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -18,16 +21,58 @@ const fundo = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
 
 fundo.on('tileerror', () => { aviso.hidden = false; });
 fundo.on('tileload', () => { aviso.hidden = true; });
-let balaoAberto;
-mapa.on('popupopen', ({ popup }) => { balaoAberto = popup; });
-mapa.on('popupclose', () => { balaoAberto = undefined; });
-new ResizeObserver(() => {
-  mapa.invalidateSize({ pan: false });
-  if (balaoAberto) {
-    ajustarBalao(balaoAberto);
-    balaoAberto.update();
-  }
-}).observe(areaMapa);
+new ResizeObserver(() => mapa.invalidateSize({ pan: false })).observe(areaMapa);
+
+let posicaoBalao;
+let arrasto;
+
+function posicionarBalao(x, y) {
+  const margem = 8;
+  const espacoLegenda = 80;
+  const maxX = areaMapa.clientWidth - balao.offsetWidth - margem;
+  const maxY = areaMapa.clientHeight - balao.offsetHeight - espacoLegenda;
+  posicaoBalao = [
+    Math.min(Math.max(margem, x), Math.max(margem, maxX)),
+    Math.min(Math.max(margem, y), Math.max(margem, maxY)),
+  ];
+  balao.style.left = posicaoBalao[0] + 'px';
+  balao.style.top = posicaoBalao[1] + 'px';
+}
+
+const ajustarPosicao = new ResizeObserver(() => {
+  if (!balao.hidden && posicaoBalao) posicionarBalao(...posicaoBalao);
+});
+ajustarPosicao.observe(balao.parentElement);
+ajustarPosicao.observe(balao);
+
+alca.addEventListener('pointerdown', event => {
+  if (event.button !== 0 || !event.isPrimary) return;
+  arrasto = {
+    id: event.pointerId,
+    x: event.clientX - balao.offsetLeft,
+    y: event.clientY - balao.offsetTop,
+  };
+  alca.setPointerCapture(event.pointerId);
+});
+alca.addEventListener('pointermove', event => {
+  if (arrasto?.id === event.pointerId) posicionarBalao(event.clientX - arrasto.x, event.clientY - arrasto.y);
+});
+alca.addEventListener('lostpointercapture', () => { arrasto = undefined; });
+alca.addEventListener('keydown', event => {
+  const direcoes = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  const direcao = direcoes[event.key];
+  if (!direcao) return;
+  event.preventDefault();
+  posicionarBalao(balao.offsetLeft + direcao[0] * 20, balao.offsetTop + direcao[1] * 20);
+});
+function fecharRelato() {
+  balao.hidden = true;
+  lista.children[passo].firstElementChild.focus({ preventScroll: true });
+}
+porId('fechar-relato').addEventListener('click', fecharRelato);
+balao.addEventListener('keydown', event => {
+  if (event.key === 'Escape') fecharRelato();
+});
 
 const edicao = '../pdf/555713812-000-Une-Famille-de-Brigands.pdf';
 const acervoLocal = location.protocol === 'file:';
@@ -85,7 +130,7 @@ function referencia(label, pagina) {
   return link;
 }
 
-function criarRelato(evento) {
+function mostrarRelato(evento, focarRelato) {
   const [local, , , precisao] = lugares[evento.local];
   const elenco = elemento('div', '', 'elenco');
   elenco.setAttribute('aria-label', 'Personagens neste marco');
@@ -108,18 +153,12 @@ function criarRelato(evento) {
     for (const [label, pagina] of paginas) fontes.append(' · ', referencia(label, pagina));
   }
 
-  const info = [evento.data, local, evento.tipo].filter(Boolean).join(' · ');
-  const relato = elemento('article', '', 'relato');
-  relato.tabIndex = -1;
-  relato.setAttribute('aria-label', evento.titulo);
-  relato.append(
-    elemento('p', info, 'meta'),
-    elemento('h3', evento.titulo),
-    elemento('p', evento.relato),
-    elenco,
-    fontes,
-  );
-  if (precisao) relato.append(elemento('p', precisao, 'precisao'));
+  porId('meta-relato').textContent = [evento.data, local, evento.tipo].filter(Boolean).join(' · ');
+  porId('titulo-relato').textContent = evento.titulo;
+  const detalhes = elemento('details', '', 'detalhes-relato');
+  detalhes.append(elemento('summary', 'Personagens e fontes'), elenco, fontes);
+  if (precisao) detalhes.append(elemento('p', precisao, 'precisao'));
+  corpoRelato.replaceChildren(elemento('p', evento.relato), detalhes);
 
   const outrosMarcos = visiveis.filter(marco => marco.local === evento.local && marco !== evento);
   if (outrosMarcos.length) {
@@ -135,34 +174,19 @@ function criarRelato(evento) {
       itens.append(item);
     }
     outros.append(itens);
-    relato.append(outros);
+    corpoRelato.append(outros);
   }
-  return relato;
+  balao.hidden = false;
+  corpoRelato.scrollTop = 0;
+  if (posicaoBalao) posicionarBalao(...posicaoBalao);
+  if (focarRelato) alca.focus({ preventScroll: true });
 }
 
-function ajustarBalao(balao) {
-  const { clientWidth, clientHeight } = areaMapa;
-  const lateral = clientWidth >= 1000;
-  const compacto = clientWidth <= 720;
-  const largura = Math.min(330, clientWidth - 72);
-  L.setOptions(balao, {
-    minWidth: lateral ? largura : 0,
-    maxWidth: largura,
-    maxHeight: Math.min(276, clientHeight - (compacto ? 190 : 100)),
-    autoPanPaddingTopLeft: [16, compacto ? 74 : 14],
-    autoPanPaddingBottomRight: [16, 38],
-    offset: lateral ? [largura / 2 + 36, 42] : [0, -10],
-  });
-  balao.getElement()?.classList.toggle('balao-lateral', lateral);
-}
-
-function mostrarMapa(evento, exibirRelato, focarRelato) {
+function mostrarMapa(evento, exibirRelato) {
   camada.clearLayers();
   const filtro = personagem.value;
   const conjunto = panorama ? visiveis : visiveis.slice(0, passo + 1);
   const locais = new Map();
-  let marcadorAtual;
-  let relatoAtual;
 
   for (const marco of conjunto) {
     if (!locais.has(marco.local)) locais.set(marco.local, []);
@@ -192,33 +216,18 @@ function mostrarMapa(evento, exibirRelato, focarRelato) {
     }).addTo(camada);
     marcador.bindTooltip(nome, { direction: 'top', offset: [0, -8] });
 
-    if (ativa) {
-      marcadorAtual = marcador;
-      relatoAtual = criarRelato(evento);
-      marcador.bindPopup(relatoAtual, { className: 'balao-relato' });
-      ajustarBalao(marcador.getPopup());
-      marcador.on('popupopen', ({ popup }) => {
-        marcador.closeTooltip();
-        ajustarBalao(popup);
-        popup.getElement().querySelector('.leaflet-popup-close-button').setAttribute('aria-label', 'Fechar relato');
-      });
-    } else {
-      const marco = panorama ? marcosDoLocal[0] : marcosDoLocal.at(-1);
-      marcador.on('click', () => abrir(visiveis.indexOf(marco), true));
-    }
+    const marco = ativa ? evento : (panorama ? marcosDoLocal[0] : marcosDoLocal.at(-1));
+    marcador.on('click', () => abrir(visiveis.indexOf(marco), true));
   }
 
   const rotaAtiva = evento.rota && (!filtro || evento.viajantes.includes(filtro));
   const ids = panorama ? [...locais.keys()] : rotaAtiva ? evento.rota : [evento.local];
   mapa.fitBounds(ids.map(coordenadas), { padding: [34, 46], maxZoom: panorama ? 12 : 13, animate: false });
-  if (marcadorAtual) {
-    marcadorAtual.openPopup();
-    if (focarRelato) relatoAtual.focus({ preventScroll: true });
-  }
 }
 
 function atualizar({ exibirRelato = false, focarRelato = false } = {}) {
   const evento = visiveis[passo];
+  porId('data-atual').textContent = evento.data;
   tempo.max = visiveis.length - 1;
   tempo.value = passo;
   tempo.setAttribute('aria-valuetext', evento.data + ', ' + evento.titulo);
@@ -239,7 +248,9 @@ function atualizar({ exibirRelato = false, focarRelato = false } = {}) {
   porId('marco-atual').textContent = exibirRelato && !focarRelato
     ? evento.data + ' · ' + evento.titulo + '. ' + evento.relato
     : '';
-  mostrarMapa(evento, exibirRelato, focarRelato);
+  mostrarMapa(evento, exibirRelato);
+  if (exibirRelato) mostrarRelato(evento, focarRelato);
+  else balao.hidden = true;
 }
 
 personagem.addEventListener('change', () => {
