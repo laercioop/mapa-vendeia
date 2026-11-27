@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="estilo.css">
   <script defer src="assets/leaflet.js"></script>
   <script defer src="dados.js"></script>
+  <script defer src="percursos.js"></script>
   <script defer src="mapa.js"></script>
 </head>
 <body>
@@ -30,6 +31,7 @@
         <p id="aviso-mapa" class="aviso" role="status" hidden>O mapa-base do OpenStreetMap precisa de conexão. Os marcos e os traçados continuam disponíveis.</p>
         <p class="legenda-mapa">
           <span><i class="traco"></i> Ligação esquemática</span>
+          <span><i class="traco traco-lacuna"></i> Itinerário em aberto</span>
           <span><i class="incerto"></i> Local aproximado</span>
           <span><i class="losango"></i> Morte no relato</span>
         </p>
@@ -37,9 +39,22 @@
       <section class="linha-do-tempo" aria-labelledby="titulo-tempo">
         <div class="barra-tempo">
           <h2 id="titulo-tempo" class="visualmente-oculto">Linha do tempo</h2>
-          <p id="data-atual" class="data-atual"></p>
+          <button id="geral" class="controle-icone" type="button" aria-label="Voltar ao início" title="Voltar ao início">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 10v10h4v-5h5v5h4V10"/></svg>
+          </button>
+          <button id="reproduzir" class="controle-icone" type="button" aria-label="Reproduzir" title="Reproduzir">
+            <svg class="icone-play" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 11 7-11 7Z"/></svg>
+            <svg class="icone-pausa" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14m6-14v14"/></svg>
+          </button>
+          <div class="agora">
+            <p id="data-atual" class="data-atual"></p>
+            <p id="titulo-atual" class="titulo-atual" hidden></p>
+          </div>
           <details id="filtro-personagens" class="filtro">
-            <summary>Personagens<span id="total-selecionados"></span></summary>
+            <summary>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7.5" r="3"/><path d="M3 19v-1.5a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5V19ZM16 5a3 3 0 0 1 0 6m1 2a5 5 0 0 1 4 5v1"/></svg>
+              <span class="rotulo-filtro">Personagens</span><span id="total-selecionados"></span>
+            </summary>
             <div class="opcoes-personagens">
               <button id="alternar-todos" type="button">Desmarcar todos</button>
               <fieldset id="personagens">
@@ -47,13 +62,12 @@
               </fieldset>
             </div>
           </details>
-          <button id="geral" type="button" aria-pressed="true">Visão geral</button>
         </div>
         <p id="perfil" hidden></p>
         <div class="navegacao">
           <button id="anterior" class="seta-tempo" type="button" aria-label="Marco anterior"></button>
-          <label class="visualmente-oculto" for="tempo">Escolher marco</label>
-          <input type="range" id="tempo" min="0" value="0">
+          <label class="visualmente-oculto" for="tempo">Posição na linha do tempo</label>
+          <input type="range" id="tempo" min="0" value="0" step="0.01">
           <button id="proximo" class="seta-tempo" type="button" aria-label="Próximo marco"></button>
         </div>
         <ol id="lista" aria-label="Marcos do percurso"></ol>
@@ -65,7 +79,7 @@
     <footer>
       <details>
         <summary>Como ler o mapa e consultar as fontes</summary>
-        <p>As datas, separações e mortes seguem a narrativa francesa. Os segmentos tracejados ligam lugares de referência sobre o mapa atual e representam etapas do relato. Há uma lacuna entre o retorno a Fougères e a captura em Savenay. Selecione os personagens que quer acompanhar. Os trechos feitos por mais de um dos personagens selecionados aparecem em cinza.</p>
+        <p>As datas, separações e mortes seguem a narrativa francesa. As curvas com setas ligam lugares de referência. Os traços mais leves indicam ligações inferidas, e o pontilhado entre Fougères e Savenay cobre um itinerário em aberto. A reprodução avança pela sequência dos marcos. Um grupo que para fica no último lugar em que foi situado. Passe o ponteiro ou toque num ícone para ver quem está no grupo.</p>
         <p>O capítulo XX situa a decisão em 3 de outubro e as partidas no dia seguinte. A lembrança do capítulo XL, ao voltar à região, menciona 3 de outubro como dia em que Marie deixou o Anjou. Para a linha do tempo, vale a sequência detalhada do capítulo XX.</p>
         <p>Os balões indicam os capítulos da edição francesa de 1920 e, quando indicado, a página específica. Os verbetes municipais fundamentam a localização do antigo Entrepôt e dão contexto às noyades em Nantes. A identificação das vítimas segue o livro.</p>
         <ul>
@@ -73,6 +87,7 @@
           <li id="fonte-local" hidden><a href="../pdf/555713812-000-Une-Famille-de-Brigands.pdf">Fac-símile do acervo local</a></li>
           <li><a href="https://patrimonia.nantes.fr/fiches-encyclopediques/entrepot-des-cafes/">Entrepôt des cafés · Nantes Patrimonia</a></li>
           <li><a href="https://patrimonia.nantes.fr/fiches-encyclopediques/noyades/">Noyades · Nantes Patrimonia</a></li>
+          <li><a href="https://adresse.data.gouv.fr/">Base Adresse Nationale · referência atual da rue de la Fosse</a></li>
         </ul>
       </details>
     </footer>
