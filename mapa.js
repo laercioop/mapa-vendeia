@@ -3,6 +3,8 @@ const filtro = porId('filtro-personagens');
 const personagens = porId('personagens');
 const alternarTodos = porId('alternar-todos');
 const tempo = porId('tempo');
+const mesesTempo = porId('meses-tempo');
+const capitulosTempo = porId('capitulos-tempo');
 const lista = porId('lista');
 const geral = porId('geral');
 const reproduzir = porId('reproduzir');
@@ -38,6 +40,7 @@ new ResizeObserver(() => {
   atlas.style.setProperty('--altura-tempo', barra.offsetHeight + 'px');
   mapa.invalidateSize({ pan: false });
   if (panorama) enquadrarPanorama();
+  else if (quadro && instante >= chegadaANantes) enquadrarNantes(false);
 }).observe(atlas);
 new ResizeObserver(() => {
   atlas.style.setProperty('--altura-tempo', barra.offsetHeight + 'px');
@@ -96,6 +99,8 @@ balao.addEventListener('keydown', event => {
 
 const edicao = '../pdf/555713812-000-Une-Famille-de-Brigands.pdf';
 const acervoLocal = location.protocol === 'file:';
+const chegadaANantes = eventos.find(evento => evento.local === 'bouffay').indice;
+const pontosNantes = ['chantenay', 'bouffay', 'entrepot', 'fosse', 'loire'].map(coordenadas);
 porId('fonte-local').hidden = !acervoLocal;
 let visiveis = eventos;
 let passo = 0;
@@ -164,7 +169,62 @@ function preencherLista() {
   });
   lista.replaceChildren(...itens);
   lista.scrollLeft = 0;
+  preencherEscala();
 }
+
+function preencherEscala() {
+  const meses = new Map();
+  for (const evento of visiveis) {
+    const mes = evento.data.match(/\b[a-z]{3}\. \d{4}\b/)?.[0];
+    if (mes && !meses.has(mes)) meses.set(mes, evento.indice);
+  }
+
+  const capitulosPorMarco = new Map();
+  for (const cap of Object.keys(capitulos).map(Number)) {
+    const evento = visiveis.find(evento => evento.caps[0] === cap)
+      ?? visiveis.find(evento => evento.caps.includes(cap));
+    if (!evento) continue;
+    const caps = capitulosPorMarco.get(evento.indice) ?? [];
+    caps.push(cap);
+    capitulosPorMarco.set(evento.indice, caps);
+  }
+
+  const inicio = visiveis[0]?.indice ?? 0;
+  const extensao = (visiveis.at(-1)?.indice ?? 0) - inicio;
+  function marca([indice, rotulo]) {
+    const item = elemento('span', '', 'marca-tempo');
+    item.style.setProperty('--posicao', (extensao ? (indice - inicio) / extensao * 100 : 0) + '%');
+    item.append(elemento('span', rotulo, 'rotulo-marca-tempo'));
+    return item;
+  }
+
+  mesesTempo.replaceChildren(...Array.from(meses, ([mes, indice]) => marca([indice, mes])));
+  const marcacoes = [...capitulosPorMarco].sort(([a], [b]) => a - b);
+  capitulosTempo.replaceChildren(...marcacoes.map(([indice, caps]) => marca([indice, caps.join('·')])));
+  distribuirRotulosDaEscala();
+}
+
+function distribuirRotulos(regua) {
+  const limites = [];
+  for (const marca of regua.children) {
+    const largura = marca.firstElementChild.offsetWidth;
+    const inicio = Math.max(0, Math.min(marca.offsetLeft - largura / 2, regua.clientWidth - largura));
+    const livre = limites.findIndex(fim => fim + 3 <= inicio);
+    const linha = livre < 0 ? limites.length : livre;
+    marca.style.setProperty('--linha-rotulo', linha);
+    marca.style.setProperty('--recuo-rotulo', (inicio - marca.offsetLeft) + 'px');
+    limites[linha] = inicio + largura;
+  }
+  return limites.length;
+}
+
+function distribuirRotulosDaEscala() {
+  const escala = tempo.parentElement;
+  escala.style.setProperty('--linhas-meses', distribuirRotulos(mesesTempo));
+  escala.style.setProperty('--linhas-capitulos', distribuirRotulos(capitulosTempo));
+}
+
+new ResizeObserver(distribuirRotulosDaEscala).observe(mesesTempo);
 
 function referencia(label, pagina) {
   if (!acervoLocal) return document.createTextNode(label);
@@ -418,8 +478,8 @@ function limitesDaVista() {
   return { paddingTopLeft: [45, 52], paddingBottomRight: [45, barra.offsetHeight + 82] };
 }
 
-function enquadrar(pontos, maxZoom, animar = false) {
-  mapa.fitBounds(pontos, { ...limitesDaVista(), maxZoom, animate: animar && !movimentoReduzido.matches, duration: .45 });
+function enquadrar(pontos, maxZoom, animar = false, limites = limitesDaVista()) {
+  mapa.fitBounds(pontos, { ...limites, maxZoom, animate: animar && !movimentoReduzido.matches, duration: .45 });
 }
 
 function pontosPanorama() {
@@ -432,6 +492,17 @@ function pontosPanorama() {
 
 function enquadrarPanorama() {
   enquadrar(pontosPanorama(), 12);
+}
+
+function enquadrarNantes(animar = true) {
+  const limites = limitesDaVista();
+  if (areaMapa.clientWidth > 720) {
+    limites.paddingBottomRight[0] += balao.offsetWidth;
+  } else {
+    const alturaUtil = areaMapa.clientHeight - barra.offsetHeight;
+    limites.paddingTopLeft[1] = Math.min(220, Math.round(alturaUtil * .46));
+  }
+  enquadrar(pontosNantes, 14.25, animar, limites);
 }
 
 function prepararEscalaDoPercurso(animar) {
@@ -476,7 +547,8 @@ function atualizar() {
   tempo.max = visiveis.at(-1)?.indice ?? 0;
   tempo.value = instante;
   tempo.disabled = visiveis.length < 2;
-  tempo.setAttribute('aria-valuetext', evento ? evento.data + ', ' + evento.titulo : 'Sem marcos');
+  const caps = evento?.caps.map(cap => capitulos[cap][0]).join(', ');
+  tempo.setAttribute('aria-valuetext', evento ? [evento.data, evento.titulo, 'Cap. ' + caps].join(' · ') : 'Sem marcos');
   geral.setAttribute('aria-pressed', String(panorama));
   reproduzir.disabled = visiveis.length < 2;
   anterior.disabled = passo === 0;
@@ -499,6 +571,7 @@ function mostrarInstante(intervalo = 0, iniciando = false) {
   if (indice !== passo) {
     passo = indice;
     atualizar();
+    if (quadro) mostrarRelato(visiveis[passo]);
   } else tempo.value = instante;
 
   const passoFixo = movimentoReduzido.matches && Boolean(quadro || iniciando);
@@ -506,7 +579,7 @@ function mostrarInstante(intervalo = 0, iniciando = false) {
   atualizarLinhas(posicao);
   const grupos = gruposEm(posicao, selecionados);
   atualizarGrupos(grupos);
-  if (quadro && (!passoFixo || ultimoPassoDaCamera !== passo)) {
+  if (quadro && instante < chegadaANantes && (!passoFixo || ultimoPassoDaCamera !== passo)) {
     const proporcao = passoFixo ? 1 : 1 - Math.exp(-intervalo / 140);
     centralizar(grupos.map(grupo => grupo.latlng), proporcao);
     ultimoPassoDaCamera = passo;
@@ -518,6 +591,7 @@ function pausar() {
   cancelAnimationFrame(quadro);
   quadro = 0;
   ultimoQuadro = undefined;
+  balao.classList.remove('relato-em-reproducao');
   reproduzir.classList.remove('tocando');
   reproduzir.setAttribute('aria-label', 'Reproduzir');
   reproduzir.title = 'Reproduzir';
@@ -533,8 +607,10 @@ function avancar(agora) {
   }
   const intervalo = Math.min(100, agora - (ultimoQuadro ?? agora));
   ultimoQuadro = agora;
+  const instanteAnterior = instante;
   instante = Math.min(fim, instante + intervalo / duracaoDoMarco);
   mostrarInstante(intervalo);
+  if (instanteAnterior < chegadaANantes && instante >= chegadaANantes) enquadrarNantes();
   if (instante < fim) quadro = requestAnimationFrame(avancar);
   else pausar();
 }
@@ -546,15 +622,17 @@ function iniciar() {
     instante = visiveis[0].indice;
   }
   panorama = false;
-  balao.hidden = true;
   porId('marco-atual').textContent = '';
   ultimoPassoDaCamera = undefined;
+  balao.classList.add('relato-em-reproducao');
   reproduzir.classList.add('tocando');
   reproduzir.setAttribute('aria-label', 'Pausar');
   reproduzir.title = 'Pausar';
   atualizar();
   mostrarInstante(0, true);
-  prepararEscalaDoPercurso(true);
+  mostrarRelato(visiveis[passo]);
+  if (instante >= chegadaANantes) enquadrarNantes();
+  else prepararEscalaDoPercurso(true);
   quadro = requestAnimationFrame(avancar);
 }
 

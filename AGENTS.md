@@ -17,7 +17,7 @@ Use `git status`, `git diff`, `git commit` e `git push origin main` na raiz dest
 | `dados.js` | Lugares, coordenadas de referência, personagens, capítulos, marcos e deslocamentos. Edite aqui para alterar a cronologia ou o conteúdo histórico. |
 | `percursos.js` | Converte as rotas em curvas projetadas, interpola posições pelo comprimento da curva e calcula a composição dos grupos em cada instante. |
 | `mapa.js` | Apresenta as camadas no Leaflet e conecta a câmera, a reprodução, a linha do tempo, os filtros e os balões. |
-| `assets/` | Leaflet e Libre Baskerville locais, com suas licenças. |
+| `assets/` | Logotipo, Leaflet e Libre Baskerville locais, com as licenças da biblioteca e da fonte. |
 | `.nojekyll` | Publicação direta dos arquivos estáticos no GitHub Pages. |
 | `README.md` | Introdução para quem visita o repositório. |
 
@@ -25,10 +25,10 @@ Use `git status`, `git diff`, `git commit` e `git push origin main` na raiz dest
 
 - O mapa abre no início, com todos os percursos desenhados. A casinha volta a esse estado, respeitando a seleção de personagens.
 - O botão de reprodução alterna entre play e pausa. Os ícones seguem as curvas, o traçado aparece à medida que é percorrido e a câmera acompanha os grupos. Retomar continua da posição pausada. Dar play no fim recomeça. Arrastar o mapa ou ocultar a aba pausa a reprodução.
-- A linha do tempo segue a ordem narrativa. Uma unidade dura 1,63 segundo de reprodução, ainda que os intervalos históricos entre os marcos tenham durações diferentes. O controle deslizante permite explorar posições intermediárias. As setas, os cartões e as teclas de navegação do controle permitem escolher marcos. Os pontos clicáveis e os cartões abrem o relato. Também é possível arrastar o balão pelo cabeçalho ou movê-lo com as setas quando o cabeçalho está em foco.
+- A linha do tempo segue a ordem narrativa. Uma unidade dura 1,63 segundo de reprodução, ainda que os intervalos históricos entre os marcos tenham durações diferentes. A régua usa o primeiro marco visível de cada mês e, para cada capítulo, a primeira referência como capítulo principal ou a primeira menção disponível. As setas, os cartões e as teclas de navegação do controle permitem escolher marcos. Os pontos clicáveis e os cartões abrem o relato, que também acompanha os marcos automaticamente durante o play. É possível arrastar o balão pelo cabeçalho ou movê-lo com as setas quando o cabeçalho está em foco.
 - O filtro aceita vários personagens, um só ou nenhum. Um único personagem selecionado ganha uma nota de perfil. Os trechos e os marcos seguem a seleção. O elenco de um balão inclui os personagens citados naquele marco.
 - Os personagens começam em Bois-Joli e mantêm a última posição registrada quando param. Personagens selecionados que compartilham posição formam um único grupo. Os ícones distinguem Família, Marquês, Marquesa, Arthur, Geneviève, Geneviève com Arthur e demais personagens. Passe o ponteiro, toque ou use o foco no ícone para consultar a composição. Mortes permanecem como marcos no mapa após a saída do respectivo viajante da animação.
-- A reprodução usa uma escala estável e desloca o mapa para seguir os grupos. Ao partir de um enquadramento fechado, pode abrir a escala uma vez para acomodar o percurso. O zoom manual continua disponível. O movimento reduzido avança pelos marcos, com a posição dos grupos estável entre eles.
+- A reprodução desloca o mapa para seguir os grupos em escala estável até a chegada ao Bouffay, em 24 de dezembro. A partir dali, enquadra os lugares de Nantes e mantém a câmera parada. Ao partir de um enquadramento fechado na etapa anterior a Nantes, pode abrir a escala uma vez para acomodar o percurso. O zoom manual continua disponível. O movimento reduzido avança pelos marcos, com a posição dos grupos estável entre eles.
 - Preserve o reaproveitamento dos marcadores e a altura da barra durante o play. Mudanças fracionárias de zoom feitas com `setView` sem animação em cada quadro reinicializam a grade de mosaicos do Leaflet e podem deixar o mapa em branco. Os títulos longos cabem no cartão do marco e podem aparecer abreviados na barra estreita. A transparência da barra vem da cor semitransparente.
 
 ## Edição dos dados

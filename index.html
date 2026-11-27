@@ -17,6 +17,7 @@
     <section class="atlas" aria-label="Mapa e linha do tempo">
       <div class="cartografia">
         <div id="mapa" role="region" aria-label="Mapa interativo dos lugares do relato"></div>
+        <img class="logo-mapa" src="assets/logo.svg" width="654" height="256" alt="Vendeia, 1793 · Uma família de bandidos">
         <article id="balao" class="balao-relato" aria-labelledby="titulo-relato" hidden>
           <div class="topo-relato">
             <div id="alca-relato" class="alca-relato" tabindex="0" aria-describedby="ajuda-relato">
@@ -67,7 +68,11 @@
         <div class="navegacao">
           <button id="anterior" class="seta-tempo" type="button" aria-label="Marco anterior"></button>
           <label class="visualmente-oculto" for="tempo">Posição na linha do tempo</label>
-          <input type="range" id="tempo" min="0" value="0" step="0.01">
+          <div class="escala-tempo">
+            <input type="range" id="tempo" min="0" value="0" step="0.01">
+            <div id="meses-tempo" class="marcas-tempo meses-tempo" aria-hidden="true"></div>
+            <div id="capitulos-tempo" class="marcas-tempo capitulos-tempo" aria-hidden="true"></div>
+          </div>
           <button id="proximo" class="seta-tempo" type="button" aria-label="Próximo marco"></button>
         </div>
         <ol id="lista" aria-label="Marcos do percurso"></ol>
