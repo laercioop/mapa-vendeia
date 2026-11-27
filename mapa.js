@@ -1,5 +1,7 @@
 const porId = id => document.getElementById(id);
-const personagem = porId('personagem');
+const filtro = porId('filtro-personagens');
+const personagens = porId('personagens');
+const alternarTodos = porId('alternar-todos');
 const tempo = porId('tempo');
 const lista = porId('lista');
 const geral = porId('geral');
@@ -84,16 +86,31 @@ const eventos = marcos.map(([data, titulo, local, elenco, caps, relato, rota, ti
 let visiveis = eventos;
 let passo = 0;
 let panorama = true;
+let selecionados = new Set(Object.keys(pessoas));
 
-for (const [id, [nome]] of Object.entries(pessoas)) {
-  personagem.add(new Option(nome, id));
+for (const id of selecionados) {
+  const rotulo = elemento('label', '', 'opcao-personagem');
+  const caixa = elemento('input');
+  caixa.type = 'checkbox';
+  caixa.value = id;
+  caixa.checked = true;
+  rotulo.append(caixa, nomeColorido(id));
+  personagens.append(rotulo);
 }
+const caixas = Array.from(personagens.querySelectorAll('input'));
 
 function elemento(tag, texto, classe) {
   const node = document.createElement(tag);
   if (texto) node.textContent = texto;
   if (classe) node.className = classe;
   return node;
+}
+
+function nomeColorido(id) {
+  const [nome, cor] = pessoas[id];
+  const rotulo = elemento('span', nome, 'nome-personagem');
+  rotulo.style.color = cor;
+  return rotulo;
 }
 
 function coordenadas(id) {
@@ -134,14 +151,7 @@ function mostrarRelato(evento, focarRelato) {
   const [local, , , precisao] = lugares[evento.local];
   const elenco = elemento('div', '', 'elenco');
   elenco.setAttribute('aria-label', 'Personagens neste marco');
-  for (const id of evento.elenco) {
-    const [nome, cor] = pessoas[id];
-    const marca = elemento('i', '', 'cor');
-    marca.style.backgroundColor = cor;
-    const nomePessoa = elemento('span');
-    nomePessoa.append(marca, document.createTextNode(nome));
-    elenco.append(nomePessoa);
-  }
+  for (const id of evento.elenco) elenco.append(nomeColorido(id));
 
   const fontes = elemento('p', 'Edição de 1920 · ', 'referencias');
   evento.caps.forEach((cap, indice) => {
@@ -184,7 +194,7 @@ function mostrarRelato(evento, focarRelato) {
 
 function mostrarMapa(evento, exibirRelato) {
   camada.clearLayers();
-  const filtro = personagem.value;
+  const idUnico = selecionados.size === 1 && selecionados.values().next().value;
   const conjunto = panorama ? visiveis : visiveis.slice(0, passo + 1);
   const locais = new Map();
 
@@ -192,9 +202,10 @@ function mostrarMapa(evento, exibirRelato) {
     if (!locais.has(marco.local)) locais.set(marco.local, []);
     locais.get(marco.local).push(marco);
 
-    if (marco.rota && (!filtro || marco.viajantes.includes(filtro))) {
+    const viajantes = [...marco.viajantes].filter(id => selecionados.has(id));
+    if (marco.rota && viajantes.length) {
       const ativa = !panorama && evento === marco;
-      const cor = filtro ? pessoas[filtro][1] : marco.viajantes.length === 1 ? pessoas[marco.viajantes][1] : '#49554e';
+      const cor = viajantes.length === 1 ? pessoas[viajantes[0]][1] : '#49554e';
       L.polyline(marco.rota.map(coordenadas), {
         color: cor, opacity: ativa ? 1 : .67, weight: ativa ? 4.5 : 2.5,
         dashArray: '6 5', interactive: false,
@@ -207,7 +218,7 @@ function mostrarMapa(evento, exibirRelato) {
     const ativa = exibirRelato && evento.local === id;
     const tipo = ativa ? evento.tipo : marcosDoLocal.find(marco => marco.tipo === 'morte')?.tipo;
     const classe = ['marca', precisao && 'aprox', ativa && 'ativa', tipo].filter(Boolean).join(' ');
-    const cor = filtro ? pessoas[filtro][1] : '#234d3c';
+    const cor = idUnico ? pessoas[idUnico][1] : '#234d3c';
     const marcador = L.marker(coordenadas(id), {
       title: nome,
       alt: nome,
@@ -220,20 +231,23 @@ function mostrarMapa(evento, exibirRelato) {
     marcador.on('click', () => abrir(visiveis.indexOf(marco), true));
   }
 
-  const rotaAtiva = evento.rota && (!filtro || evento.viajantes.includes(filtro));
-  const ids = panorama ? [...locais.keys()] : rotaAtiva ? evento.rota : [evento.local];
+  const rotaAtiva = evento?.rota && [...evento.viajantes].some(id => selecionados.has(id));
+  const ids = !evento ? Object.keys(lugares)
+    : panorama ? [...locais.keys()] : rotaAtiva ? evento.rota : [evento.local];
   mapa.fitBounds(ids.map(coordenadas), { padding: [34, 46], maxZoom: panorama ? 12 : 13, animate: false });
 }
 
 function atualizar({ exibirRelato = false, focarRelato = false } = {}) {
   const evento = visiveis[passo];
-  porId('data-atual').textContent = evento.data;
-  tempo.max = visiveis.length - 1;
+  porId('data-atual').textContent = evento?.data ?? 'Selecione personagens';
+  tempo.max = Math.max(0, visiveis.length - 1);
   tempo.value = passo;
-  tempo.setAttribute('aria-valuetext', evento.data + ', ' + evento.titulo);
+  tempo.disabled = visiveis.length < 2;
+  tempo.setAttribute('aria-valuetext', evento ? evento.data + ', ' + evento.titulo : 'Sem marcos');
   geral.setAttribute('aria-pressed', String(panorama));
+  geral.disabled = !evento;
   porId('anterior').disabled = passo === 0;
-  porId('proximo').disabled = passo === visiveis.length - 1;
+  porId('proximo').disabled = passo >= visiveis.length - 1;
 
   for (const [indice, item] of Array.from(lista.children).entries()) {
     const botao = item.firstElementChild;
@@ -241,28 +255,50 @@ function atualizar({ exibirRelato = false, focarRelato = false } = {}) {
     else botao.removeAttribute('aria-current');
   }
   const atual = lista.children[passo];
-  if (atual.offsetLeft < lista.scrollLeft || atual.offsetLeft + atual.offsetWidth > lista.scrollLeft + lista.clientWidth) {
+  if (atual && (atual.offsetLeft < lista.scrollLeft || atual.offsetLeft + atual.offsetWidth > lista.scrollLeft + lista.clientWidth)) {
     lista.scrollLeft = atual.offsetLeft - (lista.clientWidth - atual.offsetWidth) / 2;
   }
 
-  porId('marco-atual').textContent = exibirRelato && !focarRelato
+  porId('marco-atual').textContent = !evento ? 'Nenhum personagem selecionado.' : exibirRelato && !focarRelato
     ? evento.data + ' · ' + evento.titulo + '. ' + evento.relato
     : '';
   mostrarMapa(evento, exibirRelato);
-  if (exibirRelato) mostrarRelato(evento, focarRelato);
+  if (evento && exibirRelato) mostrarRelato(evento, focarRelato);
   else balao.hidden = true;
 }
 
-personagem.addEventListener('change', () => {
-  const id = personagem.value;
+function atualizarFiltro() {
+  const marcoAtual = visiveis[passo];
+  selecionados = new Set(caixas.filter(caixa => caixa.checked).map(caixa => caixa.value));
+  const todos = selecionados.size === caixas.length;
+  alternarTodos.textContent = todos ? 'Desmarcar todos' : 'Selecionar todos';
+  porId('total-selecionados').textContent = todos ? '' : ' · ' + selecionados.size;
+  const id = selecionados.size === 1 && selecionados.values().next().value;
   const perfil = porId('perfil');
   perfil.hidden = !id;
   perfil.textContent = id ? pessoas[id][2] : '';
-  visiveis = id ? eventos.filter(evento => evento.elenco.includes(id)) : eventos;
-  passo = 0;
-  panorama = true;
+  visiveis = todos ? eventos : eventos.filter(evento => [...evento.elenco].some(id => selecionados.has(id)));
+  const indice = eventos.indexOf(marcoAtual);
+  const proximo = visiveis.findIndex(evento => eventos.indexOf(evento) >= indice);
+  passo = proximo < 0 ? Math.max(0, visiveis.length - 1) : proximo;
   preencherLista();
-  atualizar({ exibirRelato: true });
+  atualizar({ exibirRelato: Boolean(marcoAtual ? !balao.hidden : visiveis.length) });
+}
+
+personagens.addEventListener('change', atualizarFiltro);
+alternarTodos.addEventListener('click', () => {
+  const marcar = selecionados.size !== caixas.length;
+  for (const caixa of caixas) caixa.checked = marcar;
+  atualizarFiltro();
+});
+document.addEventListener('click', event => {
+  if (filtro.open && !filtro.contains(event.target)) filtro.open = false;
+});
+filtro.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && filtro.open) {
+    filtro.open = false;
+    filtro.querySelector('summary').focus();
+  }
 });
 
 tempo.addEventListener('input', () => abrir(Number(tempo.value)));

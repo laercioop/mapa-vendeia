@@ -38,10 +38,15 @@
         <div class="barra-tempo">
           <h2 id="titulo-tempo" class="visualmente-oculto">Linha do tempo</h2>
           <p id="data-atual" class="data-atual"></p>
-          <div class="filtro">
-            <label class="visualmente-oculto" for="personagem">Filtrar por personagem</label>
-            <select id="personagem" aria-describedby="perfil"><option value="">Todos os personagens</option></select>
-          </div>
+          <details id="filtro-personagens" class="filtro">
+            <summary>Personagens<span id="total-selecionados"></span></summary>
+            <div class="opcoes-personagens">
+              <button id="alternar-todos" type="button">Desmarcar todos</button>
+              <fieldset id="personagens">
+                <legend class="visualmente-oculto">Filtrar por personagem</legend>
+              </fieldset>
+            </div>
+          </details>
           <button id="geral" type="button" aria-pressed="true">Visão geral</button>
         </div>
         <p id="perfil" hidden></p>
@@ -60,7 +65,7 @@
     <footer>
       <details>
         <summary>Como ler o mapa e consultar as fontes</summary>
-        <p>As datas, separações e mortes seguem a narrativa francesa. Os segmentos tracejados ligam lugares de referência sobre o mapa atual e representam etapas do relato. Há uma lacuna entre o retorno a Fougères e a captura em Savenay. Na visão geral, cinza indica trechos compartilhados e as demais cores acompanham movimentos individuais. Selecione um personagem para ver seus trechos em destaque.</p>
+        <p>As datas, separações e mortes seguem a narrativa francesa. Os segmentos tracejados ligam lugares de referência sobre o mapa atual e representam etapas do relato. Há uma lacuna entre o retorno a Fougères e a captura em Savenay. Selecione os personagens que quer acompanhar. Os trechos feitos por mais de um dos personagens selecionados aparecem em cinza.</p>
         <p>O capítulo XX situa a decisão em 3 de outubro e as partidas no dia seguinte. A lembrança do capítulo XL, ao voltar à região, menciona 3 de outubro como dia em que Marie deixou o Anjou. Para a linha do tempo, vale a sequência detalhada do capítulo XX.</p>
         <p>Os balões indicam os capítulos da edição francesa de 1920 e, quando indicado, a página específica. Os verbetes municipais fundamentam a localização do antigo Entrepôt e dão contexto às noyades em Nantes. A identificação das vítimas segue o livro.</p>
         <ul>
