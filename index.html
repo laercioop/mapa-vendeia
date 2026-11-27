@@ -18,24 +18,29 @@
       <div class="cartografia">
         <div id="mapa" role="region" aria-label="Mapa interativo dos lugares do relato"></div>
         <img class="logo-mapa" src="assets/logo.svg" width="654" height="256" alt="Vendeia, 1793 · Uma família de bandidos">
+        <button id="abrir-relato" class="controle-icone seta-painel" type="button" aria-label="Mostrar relato" title="Mostrar relato" aria-controls="balao" aria-expanded="false" hidden></button>
         <article id="balao" class="balao-relato" aria-labelledby="titulo-relato" hidden>
           <div class="topo-relato">
             <div id="alca-relato" class="alca-relato" tabindex="0" aria-describedby="ajuda-relato">
               <p id="meta-relato" class="meta"></p>
               <h2 id="titulo-relato"></h2>
             </div>
-            <button id="fechar-relato" class="fechar-relato" type="button" aria-label="Fechar relato"></button>
+            <button id="recolher-relato" class="controle-icone seta-painel" type="button" aria-label="Recolher relato" title="Recolher relato" aria-controls="balao" aria-expanded="true"></button>
+            <button id="fechar-relato" class="controle-icone fechar-relato" type="button" aria-label="Fechar relato" title="Fechar relato"></button>
           </div>
           <p id="ajuda-relato" class="visualmente-oculto">Arraste o cabeçalho ou use as setas do teclado para mover o relato.</p>
           <div id="corpo-relato" class="relato" tabindex="0" aria-labelledby="titulo-relato" role="region"></div>
         </article>
         <p id="aviso-mapa" class="aviso" role="status" hidden>O mapa-base do OpenStreetMap precisa de conexão. Os marcos e os traçados continuam disponíveis.</p>
-        <p class="legenda-mapa">
-          <span><i class="traco"></i> Ligação esquemática</span>
-          <span><i class="traco traco-lacuna"></i> Itinerário em aberto</span>
-          <span><i class="incerto"></i> Local aproximado</span>
-          <span><i class="losango"></i> Morte no relato</span>
-        </p>
+        <details id="legenda-mapa" class="legenda-mapa" open>
+          <summary class="seta-painel">Legenda</summary>
+          <div class="itens-legenda">
+            <span><i class="traco"></i> Ligação esquemática</span>
+            <span><i class="traco traco-lacuna"></i> Itinerário em aberto</span>
+            <span><i class="incerto"></i> Local aproximado</span>
+            <span><i class="losango"></i> Morte no relato</span>
+          </div>
+        </details>
       </div>
       <section class="linha-do-tempo" aria-labelledby="titulo-tempo">
         <div class="barra-tempo">
@@ -63,19 +68,22 @@
               </fieldset>
             </div>
           </details>
+          <button id="alternar-linha-do-tempo" class="controle-icone seta-painel" type="button" aria-label="Recolher linha do tempo" title="Recolher linha do tempo" aria-controls="detalhes-tempo" aria-expanded="true"></button>
         </div>
-        <p id="perfil" hidden></p>
-        <div class="navegacao">
-          <button id="anterior" class="seta-tempo" type="button" aria-label="Marco anterior"></button>
-          <label class="visualmente-oculto" for="tempo">Posição na linha do tempo</label>
-          <div class="escala-tempo">
-            <input type="range" id="tempo" min="0" value="0" step="0.01">
-            <div id="meses-tempo" class="marcas-tempo meses-tempo" aria-hidden="true"></div>
-            <div id="capitulos-tempo" class="marcas-tempo capitulos-tempo" aria-hidden="true"></div>
+        <div id="detalhes-tempo">
+          <p id="perfil" hidden></p>
+          <div class="navegacao">
+            <button id="anterior" class="seta-tempo" type="button" aria-label="Marco anterior"></button>
+            <label class="visualmente-oculto" for="tempo">Posição na linha do tempo</label>
+            <div class="escala-tempo">
+              <input type="range" id="tempo" min="0" value="0" step="0.01">
+              <div id="meses-tempo" class="marcas-tempo meses-tempo" aria-hidden="true"></div>
+              <div id="capitulos-tempo" class="marcas-tempo capitulos-tempo" aria-hidden="true"></div>
+            </div>
+            <button id="proximo" class="seta-tempo" type="button" aria-label="Próximo marco"></button>
           </div>
-          <button id="proximo" class="seta-tempo" type="button" aria-label="Próximo marco"></button>
+          <ol id="lista" aria-label="Marcos do percurso"></ol>
         </div>
-        <ol id="lista" aria-label="Marcos do percurso"></ol>
         <p id="marco-atual" class="visualmente-oculto" role="status"></p>
         <noscript><p>Ative o JavaScript para explorar o mapa e a linha do tempo.</p></noscript>
       </section>

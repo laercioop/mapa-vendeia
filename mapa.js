@@ -6,16 +6,21 @@ const tempo = porId('tempo');
 const mesesTempo = porId('meses-tempo');
 const capitulosTempo = porId('capitulos-tempo');
 const lista = porId('lista');
+const detalhesTempo = porId('detalhes-tempo');
+const alternarLinhaDoTempo = porId('alternar-linha-do-tempo');
 const geral = porId('geral');
 const reproduzir = porId('reproduzir');
 const anterior = porId('anterior');
 const proximo = porId('proximo');
 const areaMapa = porId('mapa');
 const balao = porId('balao');
+const abrirRelato = porId('abrir-relato');
+const recolherRelato = porId('recolher-relato');
 const alca = porId('alca-relato');
 const corpoRelato = porId('corpo-relato');
+const legenda = porId('legenda-mapa');
 const mapa = L.map(areaMapa, {
-  scrollWheelZoom: false,
+  scrollWheelZoom: true,
   zoomSnap: .25,
   fadeAnimation: false,
 });
@@ -25,6 +30,7 @@ const setas = L.layerGroup().addTo(mapa);
 const marcosMapa = L.layerGroup().addTo(mapa);
 const gruposMapa = L.layerGroup().addTo(mapa);
 const movimentoReduzido = matchMedia('(prefers-reduced-motion: reduce)');
+const telaCompacta = matchMedia('(max-width: 720px), (max-width: 950px) and (max-height: 510px) and (pointer: coarse)');
 const atlas = areaMapa.closest('.atlas');
 const barra = tempo.closest('.linha-do-tempo');
 const aviso = porId('aviso-mapa');
@@ -46,8 +52,55 @@ new ResizeObserver(() => {
   atlas.style.setProperty('--altura-tempo', barra.offsetHeight + 'px');
 }).observe(barra);
 
+function exibirLinhaDoTempo(aberta) {
+  detalhesTempo.hidden = !aberta;
+  const acao = aberta ? 'Recolher linha do tempo' : 'Mostrar linha do tempo';
+  alternarLinhaDoTempo.setAttribute('aria-expanded', String(aberta));
+  alternarLinhaDoTempo.setAttribute('aria-label', acao);
+  alternarLinhaDoTempo.title = acao;
+  if (aberta) {
+    distribuirRotulosDaEscala();
+    rolarAteMarco();
+  }
+}
+
+let tempoAjustado = false;
+let legendaAjustada = false;
+alternarLinhaDoTempo.addEventListener('click', () => {
+  tempoAjustado = true;
+  exibirLinhaDoTempo(detalhesTempo.hidden);
+  if (panorama) enquadrarPanorama();
+  else if (quadro && instante >= chegadaANantes) enquadrarNantes(false);
+});
+legenda.querySelector('summary').addEventListener('click', () => { legendaAjustada = true; });
+
 let posicaoBalao;
 let arrasto;
+let modoRelato = 'automatico';
+let temRelato = false;
+
+function sincronizarRelato() {
+  const disponivel = temRelato && modoRelato !== 'fechado';
+  const recolhido = modoRelato === 'recolhido' || (modoRelato === 'automatico' && telaCompacta.matches);
+  balao.hidden = !disponivel || recolhido;
+  abrirRelato.hidden = !disponivel || !recolhido;
+  if (disponivel && !recolhido && !telaCompacta.matches && posicaoBalao) posicionarBalao(...posicaoBalao);
+}
+
+function ocultarRelato() {
+  temRelato = false;
+  sincronizarRelato();
+}
+
+function ajustarTela() {
+  if (!tempoAjustado) exibirLinhaDoTempo(!telaCompacta.matches);
+  if (!legendaAjustada) legenda.open = !telaCompacta.matches;
+  if (telaCompacta.matches) alca.removeAttribute('aria-describedby');
+  else alca.setAttribute('aria-describedby', 'ajuda-relato');
+  sincronizarRelato();
+}
+
+telaCompacta.addEventListener('change', ajustarTela);
 
 function posicionarBalao(x, y) {
   const margem = 8;
@@ -58,18 +111,20 @@ function posicionarBalao(x, y) {
     Math.min(Math.max(margem, x), Math.max(margem, maxX)),
     Math.min(Math.max(margem, y), Math.max(margem, maxY)),
   ];
-  balao.style.left = posicaoBalao[0] + 'px';
-  balao.style.top = posicaoBalao[1] + 'px';
+  balao.style.setProperty('--relato-x', posicaoBalao[0] + 'px');
+  balao.style.setProperty('--relato-y', posicaoBalao[1] + 'px');
+  balao.style.setProperty('--relato-direita', 'auto');
 }
 
 const ajustarPosicao = new ResizeObserver(() => {
-  if (!balao.hidden && posicaoBalao) posicionarBalao(...posicaoBalao);
+  if (!telaCompacta.matches && !balao.hidden && posicaoBalao) posicionarBalao(...posicaoBalao);
 });
 ajustarPosicao.observe(balao.parentElement);
 ajustarPosicao.observe(balao);
+ajustarPosicao.observe(barra);
 
 alca.addEventListener('pointerdown', event => {
-  if (event.button !== 0 || !event.isPrimary) return;
+  if (telaCompacta.matches || event.button !== 0 || !event.isPrimary) return;
   arrasto = {
     id: event.pointerId,
     x: event.clientX - balao.offsetLeft,
@@ -82,15 +137,29 @@ alca.addEventListener('pointermove', event => {
 });
 alca.addEventListener('lostpointercapture', () => { arrasto = undefined; });
 alca.addEventListener('keydown', event => {
+  if (telaCompacta.matches) return;
   const direcoes = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   const direcao = direcoes[event.key];
   if (!direcao) return;
   event.preventDefault();
   posicionarBalao(balao.offsetLeft + direcao[0] * 20, balao.offsetTop + direcao[1] * 20);
 });
+abrirRelato.addEventListener('click', () => {
+  modoRelato = 'aberto';
+  sincronizarRelato();
+  alca.focus({ preventScroll: true });
+  if (quadro && instante >= chegadaANantes) enquadrarNantes(false);
+});
+recolherRelato.addEventListener('click', () => {
+  modoRelato = 'recolhido';
+  sincronizarRelato();
+  abrirRelato.focus({ preventScroll: true });
+});
 function fecharRelato() {
-  balao.hidden = true;
-  lista.children[passo]?.firstElementChild.focus({ preventScroll: true });
+  modoRelato = 'fechado';
+  ocultarRelato();
+  const cartao = lista.offsetWidth && lista.children[passo]?.firstElementChild;
+  (cartao || areaMapa).focus({ preventScroll: true });
 }
 porId('fechar-relato').addEventListener('click', fecharRelato);
 balao.addEventListener('keydown', event => {
@@ -142,14 +211,14 @@ function nomeColorido(id) {
   return rotulo;
 }
 
-function abrir(indice, focarRelato = false) {
+function abrir(indice, focarRelato = false, solicitado = true) {
   const evento = visiveis[indice];
   if (!evento) return;
   pausar();
   passo = indice;
   instante = evento.indice;
   panorama = false;
-  balao.hidden = true;
+  if (solicitado && modoRelato !== 'recolhido') modoRelato = 'aberto';
   atualizar();
   mostrarInstante();
   enquadrarMarco(evento);
@@ -219,6 +288,7 @@ function distribuirRotulos(regua) {
 }
 
 function distribuirRotulosDaEscala() {
+  if (!mesesTempo.clientWidth) return;
   const escala = tempo.parentElement;
   escala.style.setProperty('--linhas-meses', distribuirRotulos(mesesTempo));
   escala.style.setProperty('--linhas-capitulos', distribuirRotulos(capitulosTempo));
@@ -236,6 +306,8 @@ function referencia(label, pagina) {
 }
 
 function mostrarRelato(evento, focarRelato) {
+  if (modoRelato === 'fechado') return;
+  temRelato = true;
   const [local, , , precisao] = lugares[evento.local];
   const elenco = elemento('div', '', 'elenco');
   elenco.setAttribute('aria-label', 'Personagens neste marco');
@@ -274,10 +346,9 @@ function mostrarRelato(evento, focarRelato) {
     outros.append(itens);
     corpoRelato.append(outros);
   }
-  balao.hidden = false;
+  sincronizarRelato();
   corpoRelato.scrollTop = 0;
-  if (posicaoBalao) posicionarBalao(...posicaoBalao);
-  if (focarRelato) alca.focus({ preventScroll: true });
+  if (focarRelato) (balao.hidden ? abrirRelato : alca).focus({ preventScroll: true });
 }
 
 const iconesGrupos = {
@@ -475,7 +546,7 @@ function atualizarGrupos(grupos) {
 }
 
 function limitesDaVista() {
-  return { paddingTopLeft: [45, 52], paddingBottomRight: [45, barra.offsetHeight + 82] };
+  return { paddingTopLeft: [45, 52], paddingBottomRight: [45, barra.offsetHeight + (telaCompacta.matches ? 65 : 82)] };
 }
 
 function enquadrar(pontos, maxZoom, animar = false, limites = limitesDaVista()) {
@@ -496,9 +567,9 @@ function enquadrarPanorama() {
 
 function enquadrarNantes(animar = true) {
   const limites = limitesDaVista();
-  if (areaMapa.clientWidth > 720) {
+  if (!telaCompacta.matches) {
     limites.paddingBottomRight[0] += balao.offsetWidth;
-  } else {
+  } else if (!balao.hidden) {
     const alturaUtil = areaMapa.clientHeight - barra.offsetHeight;
     limites.paddingTopLeft[1] = Math.min(220, Math.round(alturaUtil * .46));
   }
@@ -559,11 +630,16 @@ function atualizar() {
     if (!panorama && indice === passo) botao.setAttribute('aria-current', 'step');
     else botao.removeAttribute('aria-current');
   }
+  rolarAteMarco();
+  atualizarMarcos(evento);
+}
+
+function rolarAteMarco() {
+  if (!lista.clientWidth) return;
   const atual = lista.children[passo];
   if (atual && (atual.offsetLeft < lista.scrollLeft || atual.offsetLeft + atual.offsetWidth > lista.scrollLeft + lista.clientWidth)) {
     lista.scrollLeft = atual.offsetLeft - (lista.clientWidth - atual.offsetWidth) / 2;
   }
-  atualizarMarcos(evento);
 }
 
 function mostrarInstante(intervalo = 0, iniciando = false) {
@@ -641,7 +717,7 @@ function voltarAoInicio() {
   panorama = true;
   passo = 0;
   instante = visiveis[0]?.indice ?? 0;
-  balao.hidden = true;
+  ocultarRelato();
   porId('marco-atual').textContent = '';
   atualizar();
   atualizarLinhas(instante);
@@ -651,7 +727,7 @@ function voltarAoInicio() {
 
 function atualizarFiltro() {
   const marcoAtual = visiveis[passo];
-  const reabrir = !balao.hidden;
+  const reabrir = temRelato;
   pausar();
   selecionados = new Set(caixas.filter(caixa => caixa.checked).map(caixa => caixa.value));
   const todos = selecionados.size === caixas.length;
@@ -670,9 +746,9 @@ function atualizarFiltro() {
   if (panorama || !visiveis.length) {
     voltarAoInicio();
   } else if (reabrir && visiveis.includes(marcoAtual)) {
-    abrir(passo);
+    abrir(passo, false, false);
   } else {
-    balao.hidden = true;
+    ocultarRelato();
     atualizar();
     mostrarInstante();
     enquadrarMarco(visiveis[passo]);
@@ -700,7 +776,7 @@ tempo.addEventListener('input', () => {
   instante = Number(tempo.value);
   const saiuDoInicio = panorama;
   panorama = false;
-  balao.hidden = true;
+  ocultarRelato();
   if (saiuDoInicio) atualizar();
   if (!arrastandoTempo) {
     prepararEscalaDoPercurso(false);
@@ -731,5 +807,6 @@ document.addEventListener('visibilitychange', () => {
 });
 mapa.on('dragstart', pausar);
 
+ajustarTela();
 preencherLista();
 voltarAoInicio();
