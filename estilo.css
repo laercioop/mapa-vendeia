@@ -88,13 +88,14 @@ a { color: var(--acao); text-underline-offset: .16em; }
   min-width: 0;
   padding: .8rem var(--margem) .45rem;
   background: rgb(245 231 188 / 90%);
-  backdrop-filter: blur(6px);
   border-top: 1px solid var(--linha);
 }
 .barra-tempo { display: flex; align-items: center; gap: .55rem; }
-.agora { flex: 1; min-width: 0; margin-inline: .3rem; line-height: 1.3; }
+.agora { display: grid; flex: 1; min-width: 0; margin-inline: .3rem; line-height: 1.3; }
+.data-atual, .titulo-atual { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .data-atual { margin: 0; font-size: clamp(.95rem, 2vw, 1.18rem); }
-.titulo-atual { margin: .15rem 0 0; font-size: .8rem; color: var(--suave); }
+.titulo-atual { min-height: 1.3em; margin: .15rem 0 0; font-size: .8rem; color: var(--suave); }
+.titulo-atual[hidden] { display: block; visibility: hidden; }
 .navegacao { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .7rem; margin: .3rem 0 .2rem; }
 .seta-tempo { display: grid; place-items: center; width: 2.5rem; min-height: 2.5rem; }
 .seta-tempo::before {
@@ -258,6 +259,7 @@ summary { cursor: pointer; color: var(--acao); font-weight: 650; }
   white-space: nowrap;
   pointer-events: none;
 }
+.viajante[data-lider="a"] .rotulo-viajante { right: calc(100% - .1rem); left: auto; }
 .balao-relato {
   position: absolute;
   z-index: 800;
@@ -331,8 +333,18 @@ summary { cursor: pointer; color: var(--acao); font-weight: 650; }
   .barra-tempo { gap: .35rem; }
   .agora { margin-inline: .15rem; }
   .rotulo-viajante { left: 50%; top: auto; bottom: 100%; transform: translateX(-50%); }
+  .viajante[data-lider="a"] .rotulo-viajante { right: auto; left: 50%; transform: translateX(-85%); }
+  .viajante[data-lider="s"] .rotulo-viajante { transform: translateX(-15%); }
 }
 @media (max-width: 530px) {
+  .agora { grid-template-rows: 2.47rem auto; }
+  .data-atual {
+    display: -webkit-box;
+    align-self: end;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
   .rotulo-filtro { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .filtro > summary { gap: .25rem; padding-inline: .5rem; }
 }

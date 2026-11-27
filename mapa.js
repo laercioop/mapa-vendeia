@@ -15,6 +15,7 @@ const corpoRelato = porId('corpo-relato');
 const mapa = L.map(areaMapa, {
   scrollWheelZoom: false,
   zoomSnap: .25,
+  fadeAnimation: false,
 });
 mapa.attributionControl.setPrefix(false);
 const linhas = L.layerGroup().addTo(mapa);
@@ -30,8 +31,9 @@ const fundo = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
 }).addTo(mapa);
 
-fundo.on('tileerror', () => { aviso.hidden = false; });
-fundo.on('tileload', () => { aviso.hidden = true; });
+fundo.on('load', () => {
+  aviso.hidden = Boolean(fundo.getContainer().querySelector('.leaflet-tile-loaded'));
+});
 new ResizeObserver(() => {
   atlas.style.setProperty('--altura-tempo', barra.offsetHeight + 'px');
   mapa.invalidateSize({ pan: false });
@@ -101,10 +103,14 @@ let instante = 0;
 let panorama = true;
 let quadro = 0;
 let ultimoQuadro;
-let ultimaCamera = 0;
-let zoomDaEtapa;
+let ultimoPassoDaCamera;
+let emZoom = false;
+let arrastandoTempo = false;
 const duracaoDoMarco = 1630;
 let selecionados = new Set(Object.keys(pessoas));
+
+mapa.on('zoomstart', () => { emZoom = true; });
+mapa.on('zoomend', () => { emZoom = false; });
 
 for (const id of selecionados) {
   const rotulo = elemento('label', '', 'opcao-personagem');
@@ -140,7 +146,7 @@ function abrir(indice, focarRelato = false) {
   panorama = false;
   balao.hidden = true;
   atualizar();
-  mostrarInstante(performance.now());
+  mostrarInstante();
   enquadrarMarco(evento);
   mostrarRelato(evento, focarRelato);
   porId('marco-atual').textContent = focarRelato ? '' : evento.data + ' · ' + evento.titulo + '. ' + evento.relato;
@@ -287,6 +293,7 @@ function atualizarLinhas(posicao) {
     const cor = membros.length ? corDoGrupo(liderDoGrupo(membros)) : '';
     const ativa = !panorama && posicao < viagem.fim;
     if (camada.fracao === fracao && camada.cor === cor && camada.ativa === ativa) continue;
+    const novoEstilo = !camada.fracao || camada.cor !== cor || camada.ativa !== ativa;
     camada.fracao = fracao;
     camada.cor = cor;
     camada.ativa = ativa;
@@ -296,12 +303,14 @@ function atualizarLinhas(posicao) {
       continue;
     }
 
-    const { estilo } = viagem;
-    linha.setStyle({
-      color: cor, weight: ativa ? 3.2 : 2.4,
-      opacity: estilo === 'lacuna' ? .46 : estilo === 'inferido' ? .49 : ativa ? .92 : .69,
-      dashArray: estilo === 'lacuna' ? '1 7' : estilo === 'inferido' ? '3 4' : null,
-    });
+    if (novoEstilo) {
+      const { estilo } = viagem;
+      linha.setStyle({
+        color: cor, weight: ativa ? 3.2 : 2.4,
+        opacity: estilo === 'lacuna' ? .46 : estilo === 'inferido' ? .49 : ativa ? .92 : .69,
+        dashArray: estilo === 'lacuna' ? '1 7' : estilo === 'inferido' ? '3 4' : null,
+      });
+    }
     if (fracao === 1) linha.setLatLngs(viagem.latlngs);
     else {
       const { ponto, indice } = pontoNaViagem(viagem, fracao * viagem.distancia);
@@ -313,12 +322,12 @@ function atualizarLinhas(posicao) {
 }
 
 let ultimoConjunto;
+const marcadoresMarco = new Map();
 function atualizarMarcos(evento) {
   const conjunto = panorama ? visiveis : visiveis.slice(0, passo + 1);
   const chave = (panorama ? 'inicio:' : 'marco:') + conjunto.map(marco => marco.indice).join(',');
   if (ultimoConjunto === chave) return;
   ultimoConjunto = chave;
-  marcosMapa.clearLayers();
 
   const locais = new Map();
   for (const marco of conjunto) {
@@ -329,17 +338,32 @@ function atualizarMarcos(evento) {
     const [nome, , , precisao] = lugares[id];
     const ativa = !panorama && evento?.local === id;
     const morte = marcosDoLocal.some(marco => marco.tipo === 'morte');
-    const classe = ['marca', precisao && 'aprox', ativa && 'ativa', morte && 'morte'].filter(Boolean).join(' ');
-    const marcador = L.marker(coordenadas(id), {
-      title: nome,
-      alt: nome,
-      zIndexOffset: ativa ? 500 : 0,
-      icon: L.divIcon({ className: classe, html: '<b></b>', iconSize: [22, 22] }),
-    }).addTo(marcosMapa);
-    marcador.bindTooltip(nome, { direction: 'top', offset: [0, -8] });
-
-    const marco = ativa ? evento : (panorama ? marcosDoLocal[0] : marcosDoLocal.at(-1));
-    marcador.on('click', () => abrir(visiveis.indexOf(marco), true));
+    let existente = marcadoresMarco.get(id);
+    if (!existente) {
+      const classe = ['marca', precisao && 'aprox', ativa && 'ativa', morte && 'morte'].filter(Boolean).join(' ');
+      const marcador = L.marker(coordenadas(id), {
+        title: nome,
+        alt: nome,
+        icon: L.divIcon({ className: classe, html: '<b></b>', iconSize: [22, 22] }),
+      }).addTo(marcosMapa);
+      existente = { marcador };
+      marcadoresMarco.set(id, existente);
+      marcador.bindTooltip(nome, { direction: 'top', offset: [0, -8] });
+      marcador.on('click', () => abrir(visiveis.indexOf(existente.evento), true));
+    }
+    existente.evento = ativa ? evento : (panorama ? marcosDoLocal[0] : marcosDoLocal.at(-1));
+    const icone = existente.marcador.getElement();
+    icone?.classList.toggle('ativa', ativa);
+    icone?.classList.toggle('morte', morte);
+    if (existente.ativa !== ativa) {
+      existente.ativa = ativa;
+      existente.marcador.setZIndexOffset(ativa ? 500 : 0);
+    }
+  }
+  for (const [id, { marcador }] of marcadoresMarco) {
+    if (locais.has(id)) continue;
+    marcosMapa.removeLayer(marcador);
+    marcadoresMarco.delete(id);
   }
 }
 
@@ -350,30 +374,38 @@ function atualizarGrupos(grupos) {
     presentes.add(lider);
     const integrantes = membros.map(id => pessoas[id][0]).join(', ');
     const existente = marcadoresGrupo.get(lider);
-    if (existente?.integrantes === integrantes && existente.lacuna === lacuna) {
-      existente.marcador.setLatLng(latlng);
+    const descricao = [
+      nome,
+      membros.length > 1 && integrantes,
+      lacuna && 'Itinerário em aberto',
+    ].filter(Boolean).join(' · ');
+    if (existente) {
+      const { marcador } = existente;
+      if (!marcador.getLatLng().equals(latlng, 0)) marcador.setLatLng(latlng);
+      if (existente.descricao !== descricao) {
+        existente.descricao = descricao;
+        marcador.setTooltipContent(descricao);
+        marcador.getElement().setAttribute('aria-label', descricao);
+        marcador.getElement().classList.toggle('via-lacuna', lacuna);
+      }
       continue;
     }
-    if (existente) gruposMapa.removeLayer(existente.marcador);
 
     const simbolo = iconesGrupos[lider] ?? iconesGrupos.pessoa;
     const marcador = L.marker(latlng, {
       icon: L.divIcon({
-        className: 'viajante' + (lacuna ? ' via-lacuna' : ''),
+        className: lacuna ? 'viajante via-lacuna' : 'viajante',
         html: '<span class="selo-personagem" style="--cor:' + corDoGrupo(lider) + '"><svg viewBox="0 0 24 24" aria-hidden="true">'
           + simbolo + '</svg></span><span class="rotulo-viajante">' + nome + '</span>',
         iconSize: [32, 32], iconAnchor: [16, 29],
       }),
       zIndexOffset: 800,
     }).addTo(gruposMapa);
-    const descricao = [
-      nome,
-      membros.length > 1 && integrantes,
-      lacuna && 'Itinerário em aberto',
-    ].filter(Boolean).join(' · ');
-    marcador.getElement().setAttribute('aria-label', descricao);
+    const icone = marcador.getElement();
+    icone.dataset.lider = lider;
+    icone.setAttribute('aria-label', descricao);
     marcador.bindTooltip(descricao, { direction: 'top', offset: [0, -30] });
-    marcadoresGrupo.set(lider, { marcador, integrantes, lacuna });
+    marcadoresGrupo.set(lider, { marcador, descricao });
   }
   for (const [lider, { marcador }] of marcadoresGrupo) {
     if (presentes.has(lider)) continue;
@@ -390,10 +422,24 @@ function enquadrar(pontos, maxZoom, animar = false) {
   mapa.fitBounds(pontos, { ...limitesDaVista(), maxZoom, animate: animar && !movimentoReduzido.matches, duration: .45 });
 }
 
-function enquadrarPanorama() {
-  const pontos = camadasViagem.filter(camada => camada.fracao > 0).flatMap(camada => camada.viagem.latlngs);
+function pontosPanorama() {
+  const pontos = viagens
+    .filter(viagem => [...viagem.membros].some(id => selecionados.has(id)))
+    .flatMap(viagem => viagem.latlngs);
   pontos.push(...visiveis.map(evento => coordenadas(evento.local)));
-  enquadrar(pontos.length ? pontos : eventos.map(evento => coordenadas(evento.local)), 12);
+  return pontos.length ? pontos : eventos.map(evento => coordenadas(evento.local));
+}
+
+function enquadrarPanorama() {
+  enquadrar(pontosPanorama(), 12);
+}
+
+function prepararEscalaDoPercurso(animar) {
+  const pontos = pontosPanorama();
+  const { paddingTopLeft, paddingBottomRight } = limitesDaVista();
+  const margem = L.point(paddingTopLeft).add(L.point(paddingBottomRight));
+  const zoom = Math.min(12, mapa.getBoundsZoom(pontos, false, margem));
+  if (mapa.getZoom() > zoom) enquadrar(pontos, zoom, animar);
 }
 
 function enquadrarMarco(evento) {
@@ -402,44 +448,29 @@ function enquadrarMarco(evento) {
   enquadrar(pontos, 13, true);
 }
 
-function seguirGrupos(grupos, agora) {
-  if (!grupos.length || agora - ultimaCamera < 50) return;
-  ultimaCamera = agora;
-  const pontos = grupos.map(grupo => grupo.latlng);
-  if (movimentoReduzido.matches) {
-    if (zoomDaEtapa?.passo !== passo) {
-      enquadrar(pontos, 11.75);
-      zoomDaEtapa = { passo };
-    }
-    return;
-  }
-
+function centralizar(pontos, proporcao = 1) {
+  if (!pontos.length) return;
   const { paddingTopLeft, paddingBottomRight } = limitesDaVista();
-  const topo = L.point(paddingTopLeft);
-  const base = L.point(paddingBottomRight);
-  const limites = L.latLngBounds(pontos);
-  const zoomIdeal = Math.max(5, Math.min(11.75, mapa.getBoundsZoom(limites, false, topo.add(base))));
-  const zoomAtual = mapa.getZoom();
-  const zoom = zoomIdeal < zoomAtual || zoomIdeal - zoomAtual >= 1 ? zoomIdeal : zoomAtual;
-  const centro = mapa.project(limites.getCenter(), zoom).add(base.subtract(topo).divideBy(2));
-  const origem = mapa.project(mapa.getCenter(), zoom);
-  const posicao = origem.add(centro.subtract(origem).multiplyBy(.24));
-  if (zoom !== zoomAtual || origem.distanceTo(posicao) >= 1) {
-    mapa.setView(mapa.unproject(posicao, zoom), zoom, { animate: false });
-  }
+  const recuo = L.point(paddingBottomRight).subtract(L.point(paddingTopLeft)).divideBy(2);
+  const centro = mapa.latLngToContainerPoint(L.latLngBounds(pontos).getCenter()).add(recuo);
+  const deslocamento = centro.subtract(mapa.getSize().divideBy(2)).multiplyBy(proporcao).round();
+  if (deslocamento.x || deslocamento.y) mapa.panBy(deslocamento, { animate: false, noMoveStart: true });
 }
 
-function enquadrarInstante() {
-  const pontos = gruposEm(instante, selecionados).map(grupo => grupo.latlng);
+function centralizarInstante(grupos) {
+  const pontos = grupos.map(grupo => grupo.latlng);
   if (!pontos.length && visiveis[passo]) pontos.push(coordenadas(visiveis[passo].local));
-  if (pontos.length) enquadrar(pontos, 11.75);
+  centralizar(pontos);
 }
 
 function atualizar() {
   const evento = visiveis[passo];
-  porId('data-atual').textContent = evento?.data ?? 'Selecione personagens';
+  const data = porId('data-atual');
+  data.textContent = evento?.data ?? 'Selecione personagens';
+  data.title = data.textContent;
   const titulo = porId('titulo-atual');
   titulo.textContent = evento?.titulo ?? '';
+  titulo.title = titulo.textContent;
   titulo.hidden = panorama || !evento;
   tempo.min = visiveis[0]?.indice ?? 0;
   tempo.max = visiveis.at(-1)?.indice ?? 0;
@@ -463,18 +494,24 @@ function atualizar() {
   atualizarMarcos(evento);
 }
 
-function mostrarInstante(agora) {
+function mostrarInstante(intervalo = 0, iniciando = false) {
   const indice = Math.max(0, visiveis.findLastIndex(evento => evento.indice <= instante));
   if (indice !== passo) {
     passo = indice;
     atualizar();
   } else tempo.value = instante;
 
-  const posicao = movimentoReduzido.matches && quadro ? visiveis[passo].indice : instante;
+  const passoFixo = movimentoReduzido.matches && Boolean(quadro || iniciando);
+  const posicao = passoFixo ? visiveis[passo].indice : instante;
   atualizarLinhas(posicao);
   const grupos = gruposEm(posicao, selecionados);
   atualizarGrupos(grupos);
-  if (quadro) seguirGrupos(grupos, agora);
+  if (quadro && (!passoFixo || ultimoPassoDaCamera !== passo)) {
+    const proporcao = passoFixo ? 1 : 1 - Math.exp(-intervalo / 140);
+    centralizar(grupos.map(grupo => grupo.latlng), proporcao);
+    ultimoPassoDaCamera = passo;
+  }
+  return grupos;
 }
 
 function pausar() {
@@ -488,14 +525,16 @@ function pausar() {
 
 function avancar(agora) {
   const fim = visiveis.at(-1).indice;
-  const intervalo = Math.min(100, agora - (ultimoQuadro ?? agora));
-  if (ultimoQuadro !== undefined && intervalo < 30) {
+  // Deixa o Leaflet concluir um zoom explícito antes de mexer nas camadas.
+  if (emZoom) {
+    ultimoQuadro = undefined;
     quadro = requestAnimationFrame(avancar);
     return;
   }
+  const intervalo = Math.min(100, agora - (ultimoQuadro ?? agora));
   ultimoQuadro = agora;
   instante = Math.min(fim, instante + intervalo / duracaoDoMarco);
-  mostrarInstante(agora);
+  mostrarInstante(intervalo);
   if (instante < fim) quadro = requestAnimationFrame(avancar);
   else pausar();
 }
@@ -509,16 +548,13 @@ function iniciar() {
   panorama = false;
   balao.hidden = true;
   porId('marco-atual').textContent = '';
-  zoomDaEtapa = undefined;
-  ultimaCamera = 0;
+  ultimoPassoDaCamera = undefined;
   reproduzir.classList.add('tocando');
   reproduzir.setAttribute('aria-label', 'Pausar');
   reproduzir.title = 'Pausar';
   atualizar();
-  if (reiniciar) {
-    atualizarLinhas(instante);
-    enquadrar(gruposEm(instante, selecionados).map(grupo => grupo.latlng), 11);
-  }
+  mostrarInstante(0, true);
+  prepararEscalaDoPercurso(true);
   quadro = requestAnimationFrame(avancar);
 }
 
@@ -560,7 +596,7 @@ function atualizarFiltro() {
   } else {
     balao.hidden = true;
     atualizar();
-    mostrarInstante(performance.now());
+    mostrarInstante();
     enquadrarMarco(visiveis[passo]);
   }
 }
@@ -588,17 +624,16 @@ tempo.addEventListener('input', () => {
   panorama = false;
   balao.hidden = true;
   if (saiuDoInicio) atualizar();
-  const agora = performance.now();
-  mostrarInstante(agora);
-  if (saiuDoInicio || agora - ultimaCamera >= 80) {
-    ultimaCamera = agora;
-    enquadrarInstante();
+  if (!arrastandoTempo) {
+    prepararEscalaDoPercurso(false);
+    arrastandoTempo = true;
   }
+  centralizarInstante(mostrarInstante());
 });
 tempo.addEventListener('change', () => {
+  arrastandoTempo = false;
   const indice = visiveis.findIndex(evento => Math.abs(evento.indice - instante) < .07);
   if (indice >= 0) abrir(indice);
-  else enquadrarInstante();
 });
 tempo.addEventListener('keydown', event => {
   const destinos = {
