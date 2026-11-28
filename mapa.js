@@ -28,11 +28,11 @@ const corpoRelato = porId('corpo-relato');
 const textoRelato = porId('texto-relato');
 const extrasRelato = porId('extras-relato');
 const mapa = L.map(areaMapa, {
+  attributionControl: false,
   scrollWheelZoom: true,
   zoomSnap: .25,
   fadeAnimation: false,
 });
-mapa.attributionControl.setPosition('bottomleft').setPrefix(false);
 const linhas = L.layerGroup().addTo(mapa);
 const setas = L.layerGroup().addTo(mapa);
 const marcosMapa = L.layerGroup().addTo(mapa);
@@ -44,7 +44,6 @@ const barra = tempo.closest('.linha-do-tempo');
 const aviso = porId('aviso-mapa');
 const fundo = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19,
-  attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
 }).addTo(mapa);
 
 fundo.on('load', () => {
@@ -356,20 +355,25 @@ function preencherEscala() {
 
   mesesTempo.replaceChildren(...Array.from(meses, ([mes, indice]) => marca([indice, mes])));
   const marcacoes = [...capitulosPorMarco].sort(([a], [b]) => a - b);
-  capitulosTempo.replaceChildren(...marcacoes.map(([indice, caps]) => marca([indice, caps.join('·')])));
+  const marcasCapitulos = marcacoes.map(([indice, caps]) => marca([indice, caps.join('·')]));
+  marcasCapitulos[0]?.append(elemento('span', 'capítulo', 'tipo-marca-tempo'));
+  capitulosTempo.replaceChildren(...marcasCapitulos);
   distribuirRotulosDaEscala();
 }
 
 function distribuirRotulos(regua) {
   const limites = [];
   for (const marca of regua.children) {
-    const largura = marca.firstElementChild.offsetWidth;
-    const inicio = Math.max(0, Math.min(marca.offsetLeft - largura / 2, regua.clientWidth - largura));
+    const [rotulo, tipo] = marca.children;
+    const largura = rotulo.offsetWidth;
+    const larguraTotal = Math.max(largura, tipo?.offsetWidth ?? 0);
+    const inicio = Math.max(0, Math.min(marca.offsetLeft - largura / 2, regua.clientWidth - larguraTotal));
     const livre = limites.findIndex(fim => fim + 3 <= inicio);
     const linha = livre < 0 ? limites.length : livre;
     marca.style.setProperty('--linha-rotulo', linha);
     marca.style.setProperty('--recuo-rotulo', (inicio - marca.offsetLeft) + 'px');
     limites[linha] = inicio + largura;
+    if (tipo) limites[linha + 1] = inicio + tipo.offsetWidth;
   }
   return limites.length;
 }

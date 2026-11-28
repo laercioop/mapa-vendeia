@@ -61,9 +61,6 @@ a { color: var(--acao); text-underline-offset: .16em; }
 #mapa .leaflet-control-zoom { margin: 0; border: 1px solid var(--linha); border-radius: 0 0 .25rem 0; }
 #mapa .leaflet-control-zoom a { color: var(--tinta); background: var(--folha); }
 #mapa .leaflet-control-zoom a:hover { background: var(--selecao); }
-#mapa .leaflet-control-attribution { background: var(--folha); font-size: .75rem; }
-#mapa .leaflet-control-attribution a { color: var(--acao); }
-#mapa .leaflet-bottom { bottom: var(--altura-tempo, 0px); }
 .controle-velocidade {
   position: absolute;
   z-index: 850;
@@ -96,7 +93,7 @@ a { color: var(--acao); text-underline-offset: .16em; }
   display: grid;
   justify-items: center;
   gap: .2rem;
-  width: min(18rem, calc(100vw - .5rem));
+  width: min(18rem, calc(100vw - 6.5rem));
   max-height: calc(100svh - var(--altura-tempo, 0px) - 3rem);
   overflow: auto;
   padding: .55rem;
@@ -144,9 +141,25 @@ a { color: var(--acao); text-underline-offset: .16em; }
 }
 .predefinicoes-velocidade button { min-height: 2.75rem; padding: .1rem; font-size: .78rem; }
 .predefinicoes-velocidade button[aria-pressed="true"] { background: var(--selecao); border-color: var(--acao); }
-.legenda-mapa, .aviso {
+.rodape-mapa {
   position: absolute;
   z-index: 500;
+  bottom: var(--altura-tempo, 0px);
+  left: 0;
+  display: grid;
+  justify-items: start;
+  max-width: calc(100% - .6rem);
+}
+.credito-mapa {
+  padding: .06rem .35rem;
+  border-radius: 0 .2rem 0 0;
+  background: var(--folha);
+  font-size: .6875rem;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.credito-mapa:focus-visible { outline-offset: -1px; }
+.legenda-mapa, .aviso {
   margin: 0;
   background: var(--folha);
   border: 1px solid var(--linha);
@@ -155,11 +168,8 @@ a { color: var(--acao); text-underline-offset: .16em; }
 }
 .legenda-mapa {
   display: grid;
-  left: 0;
-  bottom: calc(var(--altura-tempo, 0px) + 1.4rem);
-  max-width: calc(100% - .6rem);
-  border-left: 0;
-  border-radius: 0 .25rem .25rem 0;
+  border-width: 1px 1px 0 0;
+  border-radius: 0 .25rem 0 0;
 }
 .legenda-mapa[open] { grid-template-columns: auto minmax(0, 1fr); }
 .legenda-mapa > summary {
@@ -176,7 +186,15 @@ a { color: var(--acao); text-underline-offset: .16em; }
 .legenda-mapa[open] > summary::after { transform: rotate(-135deg); }
 .itens-legenda { display: flex; flex-wrap: wrap; gap: .18rem .8rem; padding: .35rem .65rem .35rem 0; }
 .legenda-mapa span { display: inline-flex; align-items: center; gap: .4rem; }
-.aviso { top: .6rem; left: calc(var(--largura-logo) + .5rem); right: .6rem; width: fit-content; padding: .4rem .65rem; }
+.aviso {
+  position: absolute;
+  z-index: 500;
+  top: .6rem;
+  left: calc(var(--largura-logo) + .5rem);
+  right: .6rem;
+  width: fit-content;
+  padding: .4rem .65rem;
+}
 .traco { position: relative; width: 1rem; border-top: 2px solid #49554e; }
 .traco::after {
   position: absolute;
@@ -373,17 +391,24 @@ button:disabled { opacity: .56; cursor: default; }
 }
 .meses-tempo .marca-tempo::before { bottom: 0; }
 .capitulos-tempo .marca-tempo::before { top: 0; }
-.rotulo-marca-tempo {
+.rotulo-marca-tempo, .tipo-marca-tempo {
   position: absolute;
   left: var(--recuo-rotulo);
+  line-height: .625rem;
+  white-space: nowrap;
+}
+.rotulo-marca-tempo {
   font-size: .55rem;
   font-weight: 650;
-  line-height: .625rem;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 .meses-tempo .rotulo-marca-tempo { bottom: calc(var(--altura-marca) + 1px); }
 .capitulos-tempo .rotulo-marca-tempo { top: calc(var(--altura-marca) + 1px); }
+.tipo-marca-tempo {
+  top: calc(var(--altura-marca) + 1px + var(--passo-rotulo));
+  color: var(--suave);
+  font-size: .625rem;
+}
 #perfil { margin: .35rem 0 0; font-size: .84rem; color: var(--suave); }
 #lista {
   position: relative;
@@ -617,4 +642,7 @@ summary { cursor: pointer; color: var(--acao); font-weight: 650; }
     white-space: normal;
   }
   .rotulo-filtro { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width: 360px) {
+  .predefinicoes-velocidade { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

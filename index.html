@@ -38,15 +38,18 @@
           </div>
         </article>
         <p id="aviso-mapa" class="aviso" role="status" hidden>O mapa-base do OpenStreetMap precisa de conexão. Os marcos e os traçados continuam disponíveis.</p>
-        <details id="legenda-mapa" class="legenda-mapa">
-          <summary class="seta-painel">Legenda</summary>
-          <div class="itens-legenda">
-            <span><i class="traco"></i> Ligação esquemática</span>
-            <span><i class="traco traco-lacuna"></i> Itinerário em aberto</span>
-            <span><i class="incerto"></i> Local aproximado</span>
-            <span><i class="losango"></i> Morte no relato</span>
-          </div>
-        </details>
+        <div class="rodape-mapa">
+          <a class="credito-mapa" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>
+          <details id="legenda-mapa" class="legenda-mapa">
+            <summary class="seta-painel">Legenda</summary>
+            <div class="itens-legenda">
+              <span><i class="traco"></i> Ligação esquemática</span>
+              <span><i class="traco traco-lacuna"></i> Itinerário em aberto</span>
+              <span><i class="incerto"></i> Local aproximado</span>
+              <span><i class="losango"></i> Morte no relato</span>
+            </div>
+          </details>
+        </div>
         <div id="controle-velocidade" class="controle-velocidade">
           <button id="alternar-velocidade" class="seta-painel" type="button" aria-label="Velocidade 1×" aria-controls="painel-velocidade"><span id="velocidade-atual">1×</span></button>
           <div id="painel-velocidade" class="painel-velocidade" role="group" aria-label="Velocidade de reprodução" hidden>
