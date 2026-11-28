@@ -27,7 +27,6 @@ const alca = porId('alca-relato');
 const corpoRelato = porId('corpo-relato');
 const textoRelato = porId('texto-relato');
 const extrasRelato = porId('extras-relato');
-const legenda = porId('legenda-mapa');
 const mapa = L.map(areaMapa, {
   scrollWheelZoom: true,
   zoomSnap: .25,
@@ -76,14 +75,12 @@ function exibirLinhaDoTempo(aberta) {
 }
 
 let tempoAjustado = false;
-let legendaAjustada = false;
 alternarLinhaDoTempo.addEventListener('click', () => {
   tempoAjustado = true;
   exibirLinhaDoTempo(detalhesTempo.hidden);
   if (panorama) enquadrarPanorama();
   else if (quadro && instante >= chegadaANantes) enquadrarNantes(false);
 });
-legenda.querySelector('summary').addEventListener('click', () => { legendaAjustada = true; });
 
 const velocidadesRapidas = [1, 2, 4, 8];
 const formatoVelocidade = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
@@ -184,7 +181,6 @@ function ocultarRelato() {
 
 function ajustarTela() {
   if (!tempoAjustado) exibirLinhaDoTempo(!telaCompacta.matches);
-  if (!legendaAjustada) legenda.open = !telaCompacta.matches;
   if (telaCompacta.matches) alca.removeAttribute('aria-describedby');
   else alca.setAttribute('aria-describedby', 'ajuda-relato');
   exibirExtrasRelato(false);
