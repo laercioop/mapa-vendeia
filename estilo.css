@@ -225,9 +225,10 @@ a { color: var(--acao); text-underline-offset: .16em; }
 }
 .barra-tempo { display: flex; align-items: center; gap: .55rem; }
 .agora {
-  --tamanho-data: clamp(1rem, 2.1vw, 1.25rem);
+  --tamanho-data: clamp(1.04rem, 2.2vw, 1.31rem);
+  --altura-data: calc(var(--linhas-data, 1) * 1.3 * var(--tamanho-data));
   display: grid;
-  grid-template-rows: calc(var(--linhas-data, 1) * 1.3 * var(--tamanho-data)) auto;
+  grid-template-rows: var(--altura-data) auto;
   flex: 1;
   min-width: 0;
   margin-inline: .3rem;
@@ -238,6 +239,14 @@ a { color: var(--acao); text-underline-offset: .16em; }
 .titulo-atual { grid-row: 2; min-height: 1.3em; margin: .15rem 0 0; font-size: .8rem; color: var(--suave); }
 .titulo-atual[hidden] { display: block; visibility: hidden; }
 .agora:has(.titulo-atual[hidden]) .data-atual { grid-row: 1 / -1; align-self: center; }
+.barra-recolhida-desktop .agora {
+  --tamanho-titulo: .625rem;
+  --espaco-titulo: .075rem;
+  --altura-titulo: calc(1.3 * var(--tamanho-titulo) + var(--espaco-titulo));
+  grid-template-rows: var(--altura-titulo) var(--altura-data) var(--altura-titulo);
+}
+.barra-recolhida-desktop .data-atual { grid-row: 2; }
+.barra-recolhida-desktop .titulo-atual { grid-row: 3; margin-top: var(--espaco-titulo); font-size: var(--tamanho-titulo); }
 .navegacao { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .7rem; margin: .3rem 0 .2rem; }
 .seta-tempo { display: grid; place-items: center; width: 2.5rem; min-height: 2.5rem; }
 .seta-tempo::before {

@@ -61,6 +61,7 @@ new ResizeObserver(() => {
 
 function exibirLinhaDoTempo(aberta) {
   detalhesTempo.hidden = !aberta;
+  ajustarResumoDaBarra();
   const acao = aberta ? 'Recolher linha do tempo' : 'Mostrar linha do tempo';
   alternarLinhaDoTempo.setAttribute('aria-expanded', String(aberta));
   alternarLinhaDoTempo.setAttribute('aria-label', acao);
@@ -180,6 +181,7 @@ function ocultarRelato() {
 
 function ajustarTela() {
   if (!tempoAjustado) exibirLinhaDoTempo(!telaCompacta.matches);
+  else ajustarResumoDaBarra();
   if (telaCompacta.matches) alca.removeAttribute('aria-describedby');
   else alca.setAttribute('aria-describedby', 'ajuda-relato');
   exibirExtrasRelato(false);
@@ -698,6 +700,12 @@ function centralizarInstante(grupos) {
   centralizar(pontos);
 }
 
+function ajustarResumoDaBarra() {
+  const recolhidaNoDesktop = detalhesTempo.hidden && !telaCompacta.matches;
+  barra.classList.toggle('barra-recolhida-desktop', recolhidaNoDesktop);
+  porId('titulo-atual').hidden = !visiveis[passo] || (panorama && !recolhidaNoDesktop);
+}
+
 function atualizar() {
   const evento = visiveis[passo];
   const data = porId('data-atual');
@@ -706,7 +714,7 @@ function atualizar() {
   const titulo = porId('titulo-atual');
   titulo.textContent = evento?.titulo ?? '';
   titulo.title = titulo.textContent;
-  titulo.hidden = panorama || !evento;
+  ajustarResumoDaBarra();
   tempo.min = visiveis[0]?.indice ?? 0;
   tempo.max = visiveis.at(-1)?.indice ?? 0;
   tempo.value = instante;
