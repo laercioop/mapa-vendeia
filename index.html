@@ -20,16 +20,22 @@
         <img class="logo-mapa" src="assets/logo.svg" width="654" height="256" alt="Vendeia, 1793 · Uma família de bandidos">
         <button id="abrir-relato" class="controle-icone seta-painel" type="button" aria-label="Mostrar relato" title="Mostrar relato" aria-controls="balao" aria-expanded="false" hidden></button>
         <article id="balao" class="balao-relato" aria-labelledby="titulo-relato" hidden>
-          <div class="topo-relato">
-            <div id="alca-relato" class="alca-relato" tabindex="0" aria-describedby="ajuda-relato">
-              <p id="meta-relato" class="meta"></p>
-              <h2 id="titulo-relato"></h2>
-            </div>
-            <button id="recolher-relato" class="controle-icone seta-painel" type="button" aria-label="Recolher relato" title="Recolher relato" aria-controls="balao" aria-expanded="true"></button>
+          <div id="alca-relato" class="alca-relato" tabindex="0" aria-describedby="ajuda-relato">
+            <p id="meta-relato" class="meta"></p>
+            <h2 id="titulo-relato"></h2>
+          </div>
+          <div class="acoes-relato">
             <button id="fechar-relato" class="controle-icone fechar-relato" type="button" aria-label="Fechar relato" title="Fechar relato"></button>
+            <button id="mais-relato" class="controle-icone" type="button" aria-label="Mostrar personagens, fontes e outros marcos" aria-controls="extras-relato" aria-expanded="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+            </button>
+            <button id="recolher-relato" class="controle-icone seta-painel" type="button" aria-label="Recolher relato" title="Recolher relato" aria-controls="balao" aria-expanded="true"></button>
           </div>
           <p id="ajuda-relato" class="visualmente-oculto">Arraste o cabeçalho ou use as setas do teclado para mover o relato.</p>
-          <div id="corpo-relato" class="relato" tabindex="0" aria-labelledby="titulo-relato" role="region"></div>
+          <div id="corpo-relato" class="relato" tabindex="0" aria-labelledby="titulo-relato" role="region">
+            <p id="texto-relato"></p>
+            <div id="extras-relato"></div>
+          </div>
         </article>
         <p id="aviso-mapa" class="aviso" role="status" hidden>O mapa-base do OpenStreetMap precisa de conexão. Os marcos e os traçados continuam disponíveis.</p>
         <details id="legenda-mapa" class="legenda-mapa" open>
@@ -41,6 +47,26 @@
             <span><i class="losango"></i> Morte no relato</span>
           </div>
         </details>
+        <div id="controle-velocidade" class="controle-velocidade">
+          <button id="alternar-velocidade" class="seta-painel" type="button" aria-label="Velocidade 1×" aria-controls="painel-velocidade"><span id="velocidade-atual">1×</span></button>
+          <div id="painel-velocidade" class="painel-velocidade" role="group" aria-label="Velocidade de reprodução" hidden>
+            <label class="valor-velocidade">
+              <span class="visualmente-oculto">Digite a velocidade de reprodução</span>
+              <input id="valor-velocidade" type="text" inputmode="decimal" value="1" autocomplete="off">
+              <span aria-hidden="true">×</span>
+            </label>
+            <label class="visualmente-oculto" for="faixa-velocidade">Ajustar velocidade de reprodução</label>
+            <input id="faixa-velocidade" type="range" min="-2" max="3" step="0.01" value="0" aria-valuetext="1×">
+            <div class="predefinicoes-velocidade" role="group" aria-label="Velocidades predefinidas">
+              <button type="button" data-velocidade="0.25">0,25×</button>
+              <button type="button" data-velocidade="0.5">0,5×</button>
+              <button type="button" data-velocidade="1">1×</button>
+              <button type="button" data-velocidade="2">2×</button>
+              <button type="button" data-velocidade="4">4×</button>
+              <button type="button" data-velocidade="8">8×</button>
+            </div>
+          </div>
+        </div>
       </div>
       <section class="linha-do-tempo" aria-labelledby="titulo-tempo">
         <div class="barra-tempo">

@@ -8,6 +8,12 @@ const capitulosTempo = porId('capitulos-tempo');
 const lista = porId('lista');
 const detalhesTempo = porId('detalhes-tempo');
 const alternarLinhaDoTempo = porId('alternar-linha-do-tempo');
+const controleVelocidade = porId('controle-velocidade');
+const alternarVelocidade = porId('alternar-velocidade');
+const painelVelocidade = porId('painel-velocidade');
+const valorVelocidade = porId('valor-velocidade');
+const faixaVelocidade = porId('faixa-velocidade');
+const predefinicoesVelocidade = [...painelVelocidade.querySelectorAll('[data-velocidade]')];
 const geral = porId('geral');
 const reproduzir = porId('reproduzir');
 const anterior = porId('anterior');
@@ -16,15 +22,18 @@ const areaMapa = porId('mapa');
 const balao = porId('balao');
 const abrirRelato = porId('abrir-relato');
 const recolherRelato = porId('recolher-relato');
+const maisRelato = porId('mais-relato');
 const alca = porId('alca-relato');
 const corpoRelato = porId('corpo-relato');
+const textoRelato = porId('texto-relato');
+const extrasRelato = porId('extras-relato');
 const legenda = porId('legenda-mapa');
 const mapa = L.map(areaMapa, {
   scrollWheelZoom: true,
   zoomSnap: .25,
   fadeAnimation: false,
 });
-mapa.attributionControl.setPrefix(false);
+mapa.attributionControl.setPosition('bottomleft').setPrefix(false);
 const linhas = L.layerGroup().addTo(mapa);
 const setas = L.layerGroup().addTo(mapa);
 const marcosMapa = L.layerGroup().addTo(mapa);
@@ -58,6 +67,8 @@ function exibirLinhaDoTempo(aberta) {
   alternarLinhaDoTempo.setAttribute('aria-expanded', String(aberta));
   alternarLinhaDoTempo.setAttribute('aria-label', acao);
   alternarLinhaDoTempo.title = acao;
+  controleVelocidade.classList.toggle('com-linha-do-tempo', aberta);
+  exibirPainelVelocidade(false);
   if (aberta) {
     distribuirRotulosDaEscala();
     rolarAteMarco();
@@ -74,10 +85,88 @@ alternarLinhaDoTempo.addEventListener('click', () => {
 });
 legenda.querySelector('summary').addEventListener('click', () => { legendaAjustada = true; });
 
+const velocidadesRapidas = [1, 2, 4, 8];
+const formatoVelocidade = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
+let velocidade = 1;
+
+function exibirPainelVelocidade(aberto) {
+  painelVelocidade.hidden = !aberto;
+  if (detalhesTempo.hidden) alternarVelocidade.removeAttribute('aria-expanded');
+  else alternarVelocidade.setAttribute('aria-expanded', String(aberto));
+  atualizarRotuloVelocidade();
+}
+
+function atualizarRotuloVelocidade() {
+  const texto = formatoVelocidade.format(velocidade) + '×';
+  porId('velocidade-atual').textContent = texto;
+  const acao = detalhesTempo.hidden ? 'Alternar velocidade' : painelVelocidade.hidden
+    ? 'Abrir controle de velocidade' : 'Recolher controle de velocidade';
+  alternarVelocidade.setAttribute('aria-label', acao + ' · ' + texto);
+  alternarVelocidade.title = acao + ' · ' + texto;
+}
+
+function definirVelocidade(valor, sincronizarFaixa = true) {
+  if (Number.isFinite(valor)) velocidade = Math.round(Math.min(8, Math.max(.25, valor)) * 100) / 100;
+  valorVelocidade.value = formatoVelocidade.format(velocidade);
+  if (sincronizarFaixa) faixaVelocidade.value = Math.log2(velocidade);
+  faixaVelocidade.setAttribute('aria-valuetext', valorVelocidade.value + '×');
+  for (const botao of predefinicoesVelocidade) {
+    botao.setAttribute('aria-pressed', String(Number(botao.dataset.velocidade) === velocidade));
+  }
+  atualizarRotuloVelocidade();
+}
+
+alternarVelocidade.addEventListener('click', () => {
+  if (!detalhesTempo.hidden) {
+    exibirPainelVelocidade(painelVelocidade.hidden);
+    return;
+  }
+  definirVelocidade(velocidadesRapidas.find(valor => valor > velocidade) ?? velocidadesRapidas[0]);
+});
+faixaVelocidade.addEventListener('input', () => definirVelocidade(2 ** faixaVelocidade.valueAsNumber, false));
+for (const botao of predefinicoesVelocidade) {
+  botao.addEventListener('click', () => definirVelocidade(Number(botao.dataset.velocidade)));
+}
+function aplicarValorVelocidade() {
+  const texto = valorVelocidade.value.trim().replace(/\s*[×x]$/i, '').replace(',', '.');
+  definirVelocidade(texto ? Number(texto) : NaN);
+}
+valorVelocidade.addEventListener('focus', () => valorVelocidade.select());
+valorVelocidade.addEventListener('change', aplicarValorVelocidade);
+valorVelocidade.addEventListener('keydown', event => {
+  if (event.key !== 'Enter') return;
+  event.preventDefault();
+  aplicarValorVelocidade();
+  valorVelocidade.select();
+});
+controleVelocidade.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || painelVelocidade.hidden) return;
+  definirVelocidade(velocidade);
+  exibirPainelVelocidade(false);
+  alternarVelocidade.focus({ preventScroll: true });
+});
+
 let posicaoBalao;
 let arrasto;
 let modoRelato = 'automatico';
 let temRelato = false;
+
+function exibirExtrasRelato(abertos) {
+  maisRelato.setAttribute('aria-expanded', String(abertos));
+  maisRelato.setAttribute('aria-label', (abertos ? 'Recolher' : 'Mostrar') + ' personagens, fontes e outros marcos');
+  extrasRelato.hidden = telaCompacta.matches && !abertos;
+  balao.classList.toggle('com-extras', telaCompacta.matches && abertos);
+  for (const detalhe of extrasRelato.children) detalhe.open = telaCompacta.matches && abertos;
+}
+
+maisRelato.addEventListener('click', () => {
+  const abrir = extrasRelato.hidden;
+  exibirExtrasRelato(abrir);
+  corpoRelato.scrollTop = abrir
+    ? corpoRelato.scrollTop + extrasRelato.getBoundingClientRect().top - corpoRelato.getBoundingClientRect().top
+    : 0;
+  if (abrir && quadro && instante >= chegadaANantes) enquadrarNantes(false);
+});
 
 function sincronizarRelato() {
   const disponivel = temRelato && modoRelato !== 'fechado';
@@ -89,6 +178,7 @@ function sincronizarRelato() {
 
 function ocultarRelato() {
   temRelato = false;
+  exibirExtrasRelato(false);
   sincronizarRelato();
 }
 
@@ -97,6 +187,7 @@ function ajustarTela() {
   if (!legendaAjustada) legenda.open = !telaCompacta.matches;
   if (telaCompacta.matches) alca.removeAttribute('aria-describedby');
   else alca.setAttribute('aria-describedby', 'ajuda-relato');
+  exibirExtrasRelato(false);
   sincronizarRelato();
 }
 
@@ -180,7 +271,7 @@ let ultimoQuadro;
 let ultimoPassoDaCamera;
 let emZoom = false;
 let arrastandoTempo = false;
-const duracaoDoMarco = 1630;
+const duracaoDoMarco = 6520;
 let selecionados = new Set(Object.keys(pessoas));
 
 mapa.on('zoomstart', () => { emZoom = true; });
@@ -328,7 +419,8 @@ function mostrarRelato(evento, focarRelato) {
   const detalhes = elemento('details', '', 'detalhes-relato');
   detalhes.append(elemento('summary', 'Personagens e fontes'), elenco, fontes);
   if (precisao) detalhes.append(elemento('p', precisao, 'precisao'));
-  corpoRelato.replaceChildren(elemento('p', evento.relato), detalhes);
+  textoRelato.textContent = evento.relato;
+  extrasRelato.replaceChildren(detalhes);
 
   const outrosMarcos = visiveis.filter(marco => marco.local === evento.local && marco !== evento);
   if (outrosMarcos.length) {
@@ -344,8 +436,9 @@ function mostrarRelato(evento, focarRelato) {
       itens.append(item);
     }
     outros.append(itens);
-    corpoRelato.append(outros);
+    extrasRelato.append(outros);
   }
+  exibirExtrasRelato(maisRelato.getAttribute('aria-expanded') === 'true');
   sincronizarRelato();
   corpoRelato.scrollTop = 0;
   if (focarRelato) (balao.hidden ? abrirRelato : alca).focus({ preventScroll: true });
@@ -567,11 +660,11 @@ function enquadrarPanorama() {
 
 function enquadrarNantes(animar = true) {
   const limites = limitesDaVista();
-  if (!telaCompacta.matches) {
+  if (!telaCompacta.matches || areaMapa.clientWidth >= 600) {
     limites.paddingBottomRight[0] += balao.offsetWidth;
   } else if (!balao.hidden) {
     const alturaUtil = areaMapa.clientHeight - barra.offsetHeight;
-    limites.paddingTopLeft[1] = Math.min(220, Math.round(alturaUtil * .46));
+    limites.paddingTopLeft[1] = Math.min(balao.offsetHeight + 8, Math.round(alturaUtil * .65));
   }
   enquadrar(pontosNantes, 14.25, animar, limites);
 }
@@ -667,7 +760,6 @@ function pausar() {
   cancelAnimationFrame(quadro);
   quadro = 0;
   ultimoQuadro = undefined;
-  balao.classList.remove('relato-em-reproducao');
   reproduzir.classList.remove('tocando');
   reproduzir.setAttribute('aria-label', 'Reproduzir');
   reproduzir.title = 'Reproduzir';
@@ -684,7 +776,7 @@ function avancar(agora) {
   const intervalo = Math.min(100, agora - (ultimoQuadro ?? agora));
   ultimoQuadro = agora;
   const instanteAnterior = instante;
-  instante = Math.min(fim, instante + intervalo / duracaoDoMarco);
+  instante = Math.min(fim, instante + intervalo * velocidade / duracaoDoMarco);
   mostrarInstante(intervalo);
   if (instanteAnterior < chegadaANantes && instante >= chegadaANantes) enquadrarNantes();
   if (instante < fim) quadro = requestAnimationFrame(avancar);
@@ -700,7 +792,6 @@ function iniciar() {
   panorama = false;
   porId('marco-atual').textContent = '';
   ultimoPassoDaCamera = undefined;
-  balao.classList.add('relato-em-reproducao');
   reproduzir.classList.add('tocando');
   reproduzir.setAttribute('aria-label', 'Pausar');
   reproduzir.title = 'Pausar';
@@ -763,6 +854,7 @@ alternarTodos.addEventListener('click', () => {
 });
 document.addEventListener('click', event => {
   if (filtro.open && !filtro.contains(event.target)) filtro.open = false;
+  if (!painelVelocidade.hidden && !controleVelocidade.contains(event.target)) exibirPainelVelocidade(false);
 });
 filtro.addEventListener('keydown', event => {
   if (event.key === 'Escape' && filtro.open) {
@@ -808,5 +900,6 @@ document.addEventListener('visibilitychange', () => {
 mapa.on('dragstart', pausar);
 
 ajustarTela();
+definirVelocidade(1);
 preencherLista();
 voltarAoInicio();
