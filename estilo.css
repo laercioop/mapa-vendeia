@@ -254,7 +254,7 @@ a { color: var(--acao); text-underline-offset: .16em; }
   width: 2.75rem;
   min-height: 2.75rem;
   margin-inline-end: calc(-1 * var(--recuo-tempo));
-  padding: 0 .55rem 0 0;
+  padding: 0 .8rem 0 0;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -263,8 +263,8 @@ a { color: var(--acao); text-underline-offset: .16em; }
 #alternar-linha-do-tempo:hover { color: var(--tinta); }
 #alternar-linha-do-tempo:focus-visible { outline-offset: -3px; }
 #alternar-linha-do-tempo::after {
-  width: .9rem;
-  height: .9rem;
+  width: 1rem;
+  height: 1rem;
   border-width: 2px 2px 0 0;
   transform: translateY(-.2rem) rotate(135deg);
 }
