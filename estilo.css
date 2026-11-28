@@ -159,6 +159,7 @@ a { color: var(--acao); text-underline-offset: .16em; }
   white-space: nowrap;
 }
 .credito-mapa:focus-visible { outline-offset: -1px; }
+.rodape-mapa:has(.legenda-mapa:not([open])) .credito-mapa { display: none; }
 .legenda-mapa, .aviso {
   margin: 0;
   background: var(--folha);
